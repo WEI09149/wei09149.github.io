@@ -391,10 +391,13 @@
     .layout{height:auto;min-height:0;overflow:visible;}
     .panel{width:100%;flex:1 1 auto;height:auto;max-height:none;overflow:visible;
            border-right:0;border-bottom:1px solid var(--line);}
-    .stage{height:auto;overflow:visible;}
+    .stage{height:auto;overflow:visible;overflow-x:clip;}
     .layout{flex-direction:column;}
     .stage{padding:18px 10px 40px;justify-content:flex-start;}
     .brand span{display:none;}
+    /* 手机上纸张整体缩放后靠左对齐，不再因纸张固定宽度撑出横向滚动 */
+    .fit{transform-origin:top left;}
+    html,body{overflow-x:clip;}
   }
 
   /* ===== 打印 ===== */
