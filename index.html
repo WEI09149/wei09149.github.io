@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<!--
+  通知单生成器（性能优化版）
+  ──────────────────────────────────────────────────────────────
+  零外部依赖：左侧填写、右侧 A4 实时预览、打印 / 导出 PDF。
+  仓库结构：index.html（结构与表单）+ styles.css（样式）+ app.js（逻辑）
+
+  性能设计
+    · 首屏：主题在样式生效前预置，无闪烁；无外链字体、无网络请求，一次解析即用
+    · 渲染按「签名」短路：正文、附件各自一个签名，内容没变就完全不重建 DOM
+    · 渲染分区：改配色 / 外框只切 CSS 变量与一个类，改图注只重建附件页
+    · 分页量测：离屏量测页常驻复用，页眉/页脚/回复行未变时直接命中高度缓存
+    · 一次性读、一次性写：条目几何批量测量后纯数学分页，表格行只做节点搬移
+    · 正文 DOM 由 createElement/textContent 生成，省去 HTML 解析与转义
+    · 草稿拆分存储：文字草稿与图片草稿分开写，打字不再重复序列化大图
+    · 多图处理并行（限流 3 路），比逐张串行明显更快
+    · 长文档页启用 content-visibility，屏幕外页面跳过绘制
+-->
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通知单生成器</title>
+<script>
+/* 预置主题：在样式应用前确定深浅色，避免首屏闪白 */
+try{
+  var _t=localStorage.getItem('notice-theme-v1');
+  if(_t!=='dark'&&_t!=='light'){
+    _t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+  }
+  document.documentElement.setAttribute('data-theme',_t);
+}catch(e){}
+</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><b>通知单生成器</b><span>填写内容 · 实时生成 · A4 打印导出</span></div>
+  <div class="actions">
+    <button class="btn primary" id="btnNew">＋ 新建一张</button>
+    <button class="btn" id="btnSample">载入示例</button>
+    <button class="btn danger" id="btnClear">清空</button>
+    <button class="btn" id="btnCopy">复制文字</button>
+    <button class="btn" id="btnTheme" title="切换深色 / 浅色主题">🌙 深色</button>
+    <button class="btn" id="btnPrint">打印 / 导出 PDF</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ===== 表单 ===== -->
+  <section class="panel">
+    <h2>页眉 Logo</h2>
+
+    <div class="img-item">
+      <label>页眉 Logo（左上角，宽度 30% 版心，过高自动等比缩小）</label>
+      <div class="img-row">
+        <div class="thumb logo-thumb" id="thumbLogo">未选择</div>
+        <div class="img-tools">
+          <button class="btn tiny" data-pick="logo">选择图片</button>
+          <button class="btn tiny" data-clear="logo">移除</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint">Logo 保留原图颜色（建议透明底 PNG），显示高度 14mm；图片自动压缩并随草稿存本机。</div>
+
+    <h2>基础信息</h2>
+
+    <div class="field">
+      <label for="fType">通知类型</label>
+      <select id="fType">
+        <option value="ty">通用通知</option>
+        <option value="zg">工程管理通知</option>
+        <option value="aq">安全管理通知</option>
+        <option value="jl">监理通知单</option>
+        <option value="cf">处罚通知单</option>
+        <option value="hy">会议通知</option>
+        <option value="lx">联系函</option>
+      </select>
+      <div class="hint">切换类型会套用标题与编号前缀，可自行改写。</div>
+    </div>
+
+    <div class="field">
+      <label class="switch"><input type="checkbox" id="fDeptOn"> 显示部门</label>
+      <div style="margin-top:8px;"><input type="text" id="fDept" placeholder="某部门"></div>
+      <div class="hint">部门显示在版心左侧、与编号同行；取消勾选则整行不出现</div>
+    </div>
+
+    <div class="field">
+      <label for="fTitle">标题</label>
+      <input type="text" id="fTitle" placeholder="例如：工程管理通知">
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label for="fNo">编号</label>
+        <input type="text" id="fNo" placeholder="ZG-20261214-001">
+        <div class="hint">格式：前缀-年月日-序号，日期跟随日期栏，全年连续累计</div>
+      </div>
+      <div class="field">
+        <label for="fDate">日期</label>
+        <input type="date" id="fDate">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="fTo">主送单位（受文 / 收件人）</label>
+      <input type="text" id="fTo" placeholder="例如：××建筑工程有限公司 ××项目部">
+    </div>
+
+    <div class="field">
+      <label class="switch"><input type="checkbox" id="fCcOn"> 显示抄送</label>
+      <div style="margin-top:8px;"><input type="text" id="fCC" placeholder="建设单位、施工单位"></div>
+    </div>
+
+    <div class="field">
+      <label for="fFrom">发文单位（落款）</label>
+      <input type="text" id="fFrom" placeholder="例如：××建设监理有限公司">
+    </div>
+
+    <div class="field">
+      <label class="switch"><input type="checkbox" id="fSignerOn"> 显示签发人</label>
+      <div style="margin-top:8px;"><input type="text" id="fSigner" placeholder="张××"></div>
+    </div>
+
+    <h2>正文内容</h2>
+
+    <div class="field">
+      <label for="fBody">正文（每行一段，自动首行缩进）</label>
+      <textarea id="fBody" rows="9" placeholder="请填写通知事项的具体内容……"></textarea>
+      <div class="hint">正文超过一页会自动增页续排，落款、回复要求、抄送始终排在最后一页。</div>
+    </div>
+
+    <div class="field">
+      <label class="switch"><input type="checkbox" id="fTableOn"> 附明细表</label>
+    </div>
+
+    <div class="tbl-editor" id="tblEditor">
+      <div id="tblRows"></div>
+      <button class="add-row" id="btnAddRow">+ 添加一行</button>
+    </div>
+
+    <h2>正文结尾</h2>
+
+    <div class="field">
+      <label class="switch"><input type="checkbox" id="fTailOn"> 在正文末尾显示该段</label>
+      <div class="hint" style="margin-top:6px;">常用于统一印的整改要求／处理意见，可随时关闭</div>
+    </div>
+
+    <div class="field">
+      <textarea id="fTailText" rows="3" placeholder="例如：现责令你单位于 ____ 年 __ 月 __ 日前完成整改……"></textarea>
+    </div>
+
+    <h2>附件</h2>
+
+    <div class="field">
+      <label class="switch"><input type="checkbox" id="fAttachOn"> 显示附件</label>
+      <div class="hint" style="margin-top:6px;">取消勾选后，附件说明与附件图片页都不出现在单据里</div>
+    </div>
+
+    <div class="field">
+      <label for="fAttach">附件说明（每行一项，显示在正文之后）</label>
+      <textarea id="fAttach" rows="2" placeholder="现场照片 3 张"></textarea>
+    </div>
+
+    <div class="field">
+      <div class="img-tools">
+        <button class="btn tiny" data-pick="att">添加图片（可多选）</button>
+        <button class="btn tiny" data-clear="att">清空附件</button>
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:10px;">
+      <label for="fPerPage">每页张数</label>
+      <select id="fPerPage">
+        <option value="1">1 张 / 页</option>
+        <option value="2" selected>2 张 / 页</option>
+        <option value="6">6 张 / 页</option>
+      </select>
+    </div>
+
+    <div class="att-list" id="attList"></div>
+    <div class="att-caps" id="attCaps"></div>
+    <div class="hint">图片接在通知单后面自动生成附件页，等比缩放不裁切，每页自动编页码。</div>
+
+    <h2>回复要求</h2>
+
+    <div class="field">
+      <label class="switch"><input type="checkbox" id="fReplyOn"> 显示回复要求</label>
+      <div class="hint" style="margin-top:6px;">勾选后单据末尾出现回复要求选择框，取消勾选则整行不出现</div>
+    </div>
+
+    <div class="field">
+      <label>回复方式</label>
+      <div class="reply-opts">
+        <label class="ropt"><input type="radio" name="fReply" value="days" id="fReplyDays"> 请
+          <input type="number" id="fReplyN" min="1" max="30" value="3" class="num"> 日内回复</label>
+        <label class="ropt"><input type="radio" name="fReply" value="none" id="fReplyNone"> 无需回复</label>
+      </div>
+      <div class="hint">选中项在单据上打勾，未选项保留空框</div>
+    </div>
+
+    <h2>配色与边框</h2>
+
+    <div class="field">
+      <label>线条颜色（标题与文字固定黑色）</label>
+      <div class="swatches" id="swatches">
+        <button class="sw on" data-accent="#E60012" style="background:#E60012" title="大红"></button>
+        <button class="sw" data-accent="#C8102E" style="background:#C8102E" title="深红"></button>
+        <button class="sw" data-accent="#1F4E79" style="background:#1F4E79" title="藏青"></button>
+        <button class="sw" data-accent="#1B6B4A" style="background:#1B6B4A" title="墨绿"></button>
+        <button class="sw" data-accent="#1A1A1A" style="background:#1A1A1A" title="纯黑"></button>
+        <span class="sw-label" id="accentName">大红</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="switch"><input type="checkbox" id="fFrame"> 整页加红色外框（范围线）</label>
+    </div>
+
+    <div class="hint">内容会自动保存在本机浏览器，下次打开可继续编辑。</div>
+  </section>
+
+  <!-- ===== 预览 ===== -->
+  <section class="stage" id="stage">
+    <div class="fit" id="fit">
+      <div id="pages">
+        <div class="pg-group" id="pgNotice"></div>
+        <div class="pg-group" id="pgAtt"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<input type="file" id="fileLogo" accept="image/*" hidden>
+<input type="file" id="fileAtt" accept="image/*" multiple hidden>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
