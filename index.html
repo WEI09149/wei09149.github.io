@@ -768,7 +768,7 @@
   /* 键盘可达性：只在键盘聚焦时显示描边，不影响鼠标操作观感 */
   .btn:focus-visible,.tool:focus-visible,.mtab:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;}}
-</style> </head><body><header class="topbar"><div class="brand"><b>工程管理通知单生成器</b></div><div class="actions"><button class="btn primary" id="btnNew">➕ 新建一张</button><button class="btn" id="btnSample">📋 载入示例</button><div class="tools" id="toolGroup"><button class="tool" id="btnImages" title="把每页导出成图片，可长按或逐张保存">🖼️ 导出图片</button><button class="tool" id="btnPrint" title="调用系统打印，可直接打印或另存为 PDF">🖨️ 打印</button><button class="tool" id="btnPdf" title="生成 PDF 文件并下载，文件名按“表格编号+表格类型+致”">⬇️ 导出 PDF</button></div><button class="btn" id="btnTheme" title="切换深色 / 浅色主题">🌙 深色</button></div></header><div class="mtabs" id="mtabs"><button class="mtab on" data-view="form">填写</button><button class="mtab" data-view="preview">预览</button></div><main class="layout"><section class="panel">
+</style> </head><body><header class="topbar"><div class="brand"><b>工程管理通知单生成器</b><span>填写内容 · 实时生成 · A4 打印导出</span></div><div class="actions"><button class="btn primary" id="btnNew">➕ 新建一张</button><button class="btn" id="btnSample">📋 载入示例</button><div class="tools" id="toolGroup"><button class="tool" id="btnImages" title="把每页导出成图片，可长按或逐张保存">🖼️ 导出图片</button><button class="tool" id="btnPrint" title="调用系统打印，可直接打印或另存为 PDF">🖨️ 打印</button><button class="tool" id="btnPdf" title="生成 PDF 文件并下载，文件名按“表格编号+表格类型+致”">⬇️ 导出 PDF</button></div><button class="btn" id="btnTheme" title="切换深色 / 浅色主题">🌙 深色</button></div></header><div class="mtabs" id="mtabs"><button class="mtab on" data-view="form">填写</button><button class="mtab" data-view="preview">预览</button></div><main class="layout"><section class="panel">
   <!-- 页眉与表头 -->
   <h2>页眉与表头</h2>
   <div class="field">
@@ -781,7 +781,7 @@
       </div>
     </div>
   </div>
-  <div class="field"><label for="fOrg">页眉公司名称</label><input type="text" id="fOrg" placeholder="例：××公司工程管理表格"></div>
+  <div class="field"><label for="fOrg">页眉公司名称</label><input type="text" id="fOrg" placeholder="例：××公司建筑工程事业部工程管理表格"></div>
   <div class="field"><label for="fTitle">表格类型</label><select id="fTitle"><option value="工程管理通知单" selected>工程管理通知单</option><option value="安全管理通知单">安全管理通知单</option><option value="处罚通知单">处罚通知单</option></select></div>
   <div class="grid2">
     <div class="field">
@@ -793,21 +793,21 @@
       <div class="seg" id="segLevel"><label><input type="radio" name="level" value="一般" checked><span>一般</span></label><label><input type="radio" name="level" value="严重"><span>严重</span></label></div>
     </div>
   </div>
-  
+  <div class="hint" id="codeHint">前缀随类型和日期自动生成，仅可改末两位</div>
 
   <!-- 收发信息 -->
   <h2>收发信息</h2>
   <div class="field"><label for="fTo">主送单位</label><input type="text" id="fTo" placeholder="例：××建筑劳务分包有限公司"></div>
   <div class="field"><label for="fFrom">发文单位</label><input type="text" id="fFrom" placeholder="例：××项目部"></div>
   <div class="grid2">
-    <div class="field"><label for="fSigner">签发人</label><input type="text" id="fSigner" placeholder="姓名（可留空）"></div>
+    <div class="field"><label for="fSigner">签发人</label><input type="text" id="fSigner" placeholder="姓名，可留空手签"></div>
     <div class="field"><label for="fDate">发文时间</label><input type="date" id="fDate"></div>
   </div>
 
   <!-- 正文 -->
   <h2>正文</h2>
-  <div class="field"><label for="fAttn">致（受文班组）</label><input type="text" id="fAttn" placeholder="例：钢筋班组"></div>
-  <div class="field"><label for="fBody">正文内容</label><textarea id="fBody" rows="10" placeholder="填写通知正文"></textarea></div>
+  <div class="field"><label for="fAttn">致（受文班组）</label><input type="text" id="fAttn" placeholder="例：陈玉华班组、黄少飞班组"><div class="hint">留空则不显示此行。</div></div>
+  <div class="field"><label for="fBody">正文内容</label><textarea id="fBody" rows="10" placeholder="逐条写明施工内容、完成时间与整改要求"></textarea><div class="hint">每行一段，自动首行缩进。</div></div>
   <div class="field">
     <label class="switch"><input type="checkbox" id="fTableOn"><span>附明细表</span></label>
     <div class="sub-card" id="tblEditor">
@@ -819,14 +819,14 @@
   <div class="field">
     <label class="switch"><input type="checkbox" id="fTailOn"><span>显示正文结尾</span></label>
     <div class="sub-card"><textarea id="fTailText" rows="3" placeholder="例：请于×月×日前完成整改并书面回复。"></textarea></div>
-    
+    <div class="hint">显示在明细表之后、附件之前。</div>
   </div>
 
   <!-- 附件 -->
   <h2>附件</h2>
   <div class="field">
-    <label class="switch"><input type="checkbox" id="fAttOn" checked><span>显示"附件"</span></label>
-    
+    <label class="switch"><input type="checkbox" id="fAttOn" checked><span>正文后显示"附件"及内容</span></label>
+    <div class="hint">关闭后附件说明与附件页一起隐藏。</div>
   </div>
   <div class="field"><label for="fAttText">附件说明（每行一项）</label><textarea id="fAttText" rows="2" placeholder="例：现场照片 3 张"></textarea></div>
   <div class="field">
@@ -841,25 +841,25 @@
       <span class="count-pill" id="attCount" title="已添加图片数量">共 0 张</span>
       <button class="btn tiny ghost" id="btnClearAtt" title="清空全部附件图片">清空</button>
     </div>
-    
+    <div class="hint" id="attCapHint">图片编号按顺序自动显示，说明可留空。</div>
   </div>
   <div class="att-list" id="attList"></div>
 
   <!-- 签署区 -->
   <h2>签署区</h2>
   <div class="field">
-    <label class="switch"><input type="checkbox" id="fOwnerOn" checked><span>工程负责人</span></label>
-    <div class="sub-card"><input type="text" id="fOwner" placeholder="姓名（可留空）"></div>
+    <label class="switch"><input type="checkbox" id="fOwnerOn" checked><span>显示"工程负责人"栏</span></label>
+    <div class="sub-card"><input type="text" id="fOwner" placeholder="姓名，可留空手签"></div>
   </div>
   <div class="field">
-    <label class="switch"><input type="checkbox" id="fRecvOn" checked><span>签收人</span></label>
-    <div class="sub-card"><input type="text" id="fRecv" placeholder="姓名（可留空）"></div>
+    <label class="switch"><input type="checkbox" id="fRecvOn" checked><span>显示"签收人"栏</span></label>
+    <div class="sub-card"><input type="text" id="fRecv" placeholder="姓名，可留空手签"></div>
   </div>
   <div class="field">
-    <label class="switch"><input type="checkbox" id="fSignDate"><span>日期随发文时间</span></label>
-    
+    <label class="switch"><input type="checkbox" id="fSignDate"><span>签署日期自动填为发文时间</span></label>
+    <div class="hint">不勾选则留空，便于手写。</div>
   </div>
-  
+  <p class="panel-foot">内容自动保存在本机；导出与打印均为 A4 版式。</p>
 </section><section class="stage" id="stage"><div class="fit-scale" id="fitScale"><div class="fit" id="fit"><div id="pages"></div></div></div></section></main><div class="pic-mode" id="picMode"><div class="pic-bar"><div class="pb-t"><b>导出图片</b><span class="pb-sub" id="pbSub">长按图片可保存</span></div><span class="pb-num" id="pbNum"></span><button class="solid" id="picDl">下载全部</button><button class="pb-x" id="picClose" aria-label="关闭">✕</button></div><div class="pic-body" id="picBody"></div></div><input type="file" id="fileLogo" accept="image/*" hidden><input type="file" id="fileAtt" accept="image/*" multiple hidden><div class="pg-tip" id="pgTip">正文超过一页，打印将自动分页</div><div class="toast" id="toast"></div> <script>
 (function(){
   'use strict';
@@ -1127,7 +1127,7 @@
                + `<textarea rows="1" data-i="${i}" data-k="b" placeholder="内容 / 要求，可多行">${esc(r.b || '')}</textarea>`
                + `<button class="del" data-del="${i}" title="删除该行">×</button></div>`;
         }).join('')
-      : '<div class="hint">暂无明细行</div>';
+      : '<div class="hint">勾选"附明细表"后可逐行添加；序号自动生成。</div>';
     autoGrowTblRows();
     var th = $('tblHead');
     if(th) th.classList.toggle('is-empty', !state.rows.length);
@@ -2006,9 +2006,11 @@
                     + '<span class="ae-t">还没有附件图片</span>'
                     + '<span class="ae-s">点上方「＋ 添加图片」，可一次选多张</span></div>';
       $('btnClearAtt').disabled = true;
+      $('attCapHint').style.display = 'none';     /* 没有图片时不提示图注 */
       return;
     }
     $('btnClearAtt').disabled = false;
+    $('attCapHint').style.display = '';
     box.innerHTML = imgs.map(function(it, i){
       return `<div class="att-item"><div class="att-thumb"><img src="${esc(it.src)}" alt=""></div>`
            + `<div class="att-meta"><span class="cn">图${i + 1}</span>`
