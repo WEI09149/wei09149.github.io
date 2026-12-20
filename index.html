@@ -1,238 +1,2585 @@
-
 <!DOCTYPE html>
 <!--
-  通知单生成器
-  ──────────────────────────────────────────────────────────────
-  零外部依赖：左侧填写、右侧 A4 实时预览、打印 / 导出 PDF。
-  仓库结构：index.html（结构与表单）+ styles.css（样式）+ app.js（逻辑）
+  工程管理通知单生成器（单文件版）
+  ─────────────────────────────────────────────
+  左侧填写 · 右侧 A4 实时预览 · 打印 / 导出 PDF / 导出图片
+  版式依据《3#厂房进度通知单.docx》原表，纯前端实现，无任何外部依赖。
+  结构：<style> 样式 → <header> 顶栏 → <section.panel> 表单
+        → <section.stage> 纸张预览 → <script> 状态 / 渲染 / 导出
 -->
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>通知单生成器</title>
+<meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#1f4e79">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23E60012'/%3E%3Crect x='8' y='6' width='16' height='20' rx='1.5' fill='%23fff'/%3E%3Cg fill='%23E60012'%3E%3Crect x='11' y='11' width='10' height='1.8'/%3E%3Crect x='11' y='15' width='10' height='1.8'/%3E%3Crect x='11' y='19' width='6' height='1.8'/%3E%3C/g%3E%3C/svg%3E">
-<script>
-/* 预置主题：在样式应用前确定深浅色，避免首屏闪白 */
-try{
-  var _t=localStorage.getItem('notice-theme-v1');
-  if(_t!=='dark'&&_t!=='light'){
-    _t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+<!-- 手机：可"添加到主屏幕"，全屏打开像 App -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="通知单">
+<meta name="application-name" content="通知单生成器">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<title>工程管理通知单生成器</title>
+<style>
+  :root{
+    --ink:#1c2b3a;
+    --accent:#1f4e79;
+    --accent-soft:#eaf0f7;
+    --line:#d8dfe8;
+    --bg:#eef1f5;
+    --muted:#6b7785;
+    --paper:#ffffff;
+    --stage-dot:rgba(31,78,121,.07);
+    --input-bg:#fbfcfd;
+    --input-bg-focus:#ffffff;
+    --input-bd-focus:#8fb0cf;
+    --danger:#c0392b;
+    --danger-soft:#fdf0f0;
+    --topH:64px;
+    --body-fs:17px;     /* 正文统一字号（致 / 段落 / 明细表 / 附件说明） */
+    --radius:10px;      /* 控件圆角 */
+    --radius-sm:8px;
   }
-  document.documentElement.setAttribute('data-theme',_t);
-}catch(e){}
-</script>
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:14px;-webkit-font-smoothing:antialiased;
+    -webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent;
+  }
 
-<header class="topbar">
-  <div class="brand">
-    <b>通知单生成器</b>
-    <span>填写 · 预览 · 打印</span>
+  /* ===== 顶栏 ===== */
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:12px 22px;background:rgba(255,255,255,.94);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:baseline;gap:10px;min-width:0;}
+  .brand b{font-size:16px;letter-spacing:.5px;white-space:nowrap;}
+  .brand span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);
+    padding:8px 14px;border-radius:8px;font-size:13px;font-family:inherit;cursor:pointer;
+    transition:.15s;white-space:nowrap;
+  }
+  .btn:hover{border-color:#b9c6d6;background:#f7fafd;box-shadow:0 2px 8px -4px rgba(24,38,54,.3);}
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+  .btn.primary:hover{background:#173d5f;border-color:#173d5f;}
+
+  /* ===== 布局 ===== */
+  .layout{
+    display:flex;align-items:stretch;
+    height:calc(100vh - var(--topH));min-height:0;overflow:hidden;
+  }
+  .panel{
+    width:340px;flex:0 0 340px;align-self:stretch;
+    background:#f4f7fb;
+    border-right:1px solid #e3eaf3;
+    padding:16px 16px 84px;height:100%;max-height:100%;
+    overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c2ccd8 transparent;
+  }
+  .panel::-webkit-scrollbar{width:9px;}
+  .panel::-webkit-scrollbar-thumb{background:#c9d2dd;border-radius:5px;border:2px solid #fff;}
+  .panel h2{
+    display:flex;align-items:center;gap:8px;
+    font-size:13px;font-weight:700;color:#33475c;letter-spacing:.4px;
+    margin:16px 0 10px;padding-top:12px;line-height:1.2;
+    border-top:1px solid #e4ebf4;
+  }
+  .panel h2::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--accent);flex:0 0 3px;}
+  .panel > h2:first-of-type{margin-top:0;padding-top:0;border-top:0;}
+  .field{margin:0 0 10px;}
+  .field:last-child{margin-bottom:2px;}
+  .field > label:not(.switch){display:block;font-size:12px;font-weight:500;color:#68768a;margin-bottom:6px;letter-spacing:.3px;}
+  .field input[type=text],
+  .field input[type=date],
+  .field input[type=number],
+  .field select,
+  .field textarea{
+    width:100%;min-width:0;padding:8px 11px;font-size:14px;font-family:inherit;color:var(--ink);
+    border:1px solid #d7e0ea;border-radius:var(--radius-sm);background:#fff;
+    box-shadow:0 1px 1px rgba(20,32,46,.03);
+    transition:border-color .15s,background .15s,box-shadow .15s;outline:none;
+  }
+  .field input[type=text],.field input[type=date],.field input[type=number],.field select{
+    height:34px;padding:0 11px;
+  }
+  .field input[type=date]{appearance:none;-webkit-appearance:none;padding-right:6px;}
+  .field select{padding-right:22px;}
+  .grid2 .field select{font-size:13.5px;}   /* 两列时给下拉留足文字宽度 */
+  .field input:hover,.field select:hover,.field textarea:hover{border-color:#b9c8d9;}
+  .field input:focus,.field select:focus,.field textarea:focus{
+    border-color:#8fb0cf;background:#fff;box-shadow:0 0 0 3px var(--accent-soft);
+  }
+  .field textarea{resize:vertical;line-height:1.7;min-height:96px;display:block;}
+  .sub-card{margin-top:8px;padding:0;border:0;background:transparent;}
+  .sub-card textarea{min-height:74px;}
+  .code-field{
+    display:flex;align-items:center;height:34px;padding:0;overflow:hidden;
+    border:1px solid #d7e0ea;border-radius:var(--radius-sm);background:#fff;
+    box-shadow:0 1px 1px rgba(20,32,46,.03);
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .code-field:hover{border-color:#bfcbd9;}
+  .code-field:focus-within{border-color:#8fb0cf;box-shadow:0 0 0 3px var(--accent-soft);}
+  .code-prefix{
+    flex:0 0 auto;white-space:nowrap;user-select:none;padding-left:10px;
+    font-size:13px;line-height:1;color:#9aa7b5;letter-spacing:.8px;
+  }
+  .code-field input[type=text]{
+    flex:1 1 auto;min-width:0;height:100%;margin-left:6px;padding:0 10px;
+    border:0;border-left:1px solid #c9ddf1;border-radius:0;background:#e3f0fd;box-shadow:none;
+    font-size:13px;line-height:1;font-weight:700;color:#0d4270;letter-spacing:1.2px;
+    text-align:center;transition:background .15s;
+  }
+  .code-field input[type=text]:focus{background:#d3e7fb;box-shadow:none;}
+  html[data-theme="dark"] .code-field input[type=text]{
+    background:#223649;border-left-color:#3a5872;color:#e4f0fb;box-shadow:none;
+  }
+  html[data-theme="dark"] .code-field input[type=text]:focus{background:#2a4259;}
+  html[data-theme="dark"] .code-field{background:#1b242e;border-color:#2d3947;}
+  html[data-theme="dark"] .logo-row .thumb{background:#1b242e;border-color:#3a4757;}
+  html[data-theme="dark"] .logo-note{color:#7d8a99;}
+  html[data-theme="dark"] .btn.tiny.ghost{background:#1b242e;color:#9fb0c2;border-color:var(--line);}
+  html[data-theme="dark"] .btn.tiny.ghost:hover{background:#2a1c20;color:#e0736a;border-color:#5a3b3b;}
+  html[data-theme="dark"] .switch{color:#dbe4ee;}
+  html[data-theme="dark"] .code-prefix{color:#7f8e9e;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-items:start;}
+  .grid2 > .field{margin-bottom:10px;}
+  .grid2 .code-field{height:34px;}
+  .grid2 .code-prefix{font-size:11.5px;letter-spacing:.2px;padding-left:8px;}
+  .grid2 .code-field input[type=text]{font-size:12.5px;letter-spacing:.6px;margin-left:4px;padding:0 6px;}
+  .grid2 .seg{height:34px;}
+  #codeHint{margin:-4px 0 12px;}
+  .hint{font-size:11.5px;color:#8391a1;margin-top:5px;line-height:1.5;letter-spacing:.2px;}
+  .switch{display:flex;align-items:center;gap:9px;min-height:26px;font-size:13px;color:#33455a;cursor:pointer;line-height:1.35;}
+  .switch > span{flex:1;min-width:0;}
+  .switch input{
+    appearance:none;-webkit-appearance:none;flex:0 0 36px;width:36px;height:21px;margin:0;
+    border-radius:999px;background:#cfdae6;position:relative;cursor:pointer;
+    transition:background .18s;
+  }
+  .switch input::after{
+    content:"";position:absolute;left:2px;top:2px;width:17px;height:17px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(16,24,32,.28);transition:left .18s;
+  }
+  .switch input:checked{background:var(--accent);}
+  .switch input:checked::after{left:17px;}
+  html[data-theme="dark"] .switch input{background:#3a4757;}
+  html[data-theme="dark"] .switch input:checked{background:var(--accent);}
+  .seg{
+    display:grid;grid-template-columns:1fr 1fr;gap:3px;height:34px;padding:2px;
+    border:1px solid #dce6f1;border-radius:var(--radius-sm);background:#eaf1f8;
+    box-shadow:inset 0 1px 2px rgba(20,32,46,.05);
+  }
+  .seg label{
+    display:flex;align-items:center;justify-content:center;
+    font-size:12.5px;border-radius:5px;cursor:pointer;color:#5a6b7c;transition:.15s;
+  }
+  .seg label:hover{color:var(--accent);}
+  .seg input{display:none;}
+  .seg input:checked + span{color:var(--accent);font-weight:700;}
+  .seg label:has(input:checked){background:#fff;box-shadow:0 1px 2px rgba(20,32,46,.16);}
+  .seg label:last-child:has(input:checked){background:#fdf4f3;}
+  .seg label:last-child:has(input:checked) span{color:#c04a3f;}
+  html[data-theme="dark"] .seg{background:#141d26;border-color:#2d3947;box-shadow:inset 0 1px 2px rgba(0,0,0,.5);}
+  html[data-theme="dark"] .seg label{background:transparent;color:#9aabbd;}
+  html[data-theme="dark"] .seg label:hover{color:#cfe0f0;}
+  html[data-theme="dark"] .seg label:has(input:checked){
+    background:#26333f;box-shadow:0 1px 2px rgba(0,0,0,.45);
+  }
+  html[data-theme="dark"] .seg input:checked + span{color:#8ec2ec;}
+  html[data-theme="dark"] .seg label:last-child:has(input:checked){background:#332527;}
+  html[data-theme="dark"] .seg label:last-child:has(input:checked) span{color:#e58a7d;}
+
+  .thumb{
+    width:86px;height:62px;flex:0 0 86px;border:1px dashed #c9d4e1;border-radius:8px;
+    background:#fbfcfd;display:flex;align-items:center;justify-content:center;
+    font-size:11px;color:#a8b3c0;overflow:hidden;
+  }
+  .thumb img{max-width:100%;max-height:100%;object-fit:contain;}
+  .logo-row{display:flex;align-items:center;gap:14px;min-width:0;}
+  .logo-row .thumb{width:150px;height:108px;flex:0 0 150px;padding:7px;border-style:solid;border-color:#e1eaf3;background:#fff;border-radius:9px;}
+  .logo-ops{display:flex;flex-direction:column;justify-content:center;gap:12px;flex:0 0 132px;width:132px;min-width:0;}
+  .logo-ops .logo-note{flex:none;font-size:11px;color:#a3aebb;letter-spacing:.2px;text-align:center;}
+  .logo-note{font-size:11px;color:#a3aebb;letter-spacing:.2px;}
+  .btn.tiny{padding:0 11px;height:32px;font-size:12.5px;border-radius:var(--radius-sm);display:inline-flex;align-items:center;justify-content:center;}
+  .btn.tiny.ghost{color:#7b8794;background:#fff;}
+  .btn.tiny.ghost:hover{color:#c0392b;border-color:#e6c2c2;background:#fdf6f6;}
+  /* Logo 操作键：上下排布，与右侧按钮列同宽，两键等高等宽 */
+  .logo-ops .btn.tiny{width:100%;height:36px;flex:0 0 auto;font-size:13px;}
+  .btn.block{width:100%;margin-top:8px;}
+  .btn.dashed{border-style:dashed;border-color:#cfdae6;background:#fbfcfe;color:#5b6b7c;}
+  .btn.dashed:hover{border-color:var(--accent);color:var(--accent);background:#f4f9ff;}
+  .count-pill{
+    display:flex;align-items:center;height:36px;padding:0 12px;border-radius:var(--radius-sm);
+    background:#fff;border:1px solid #d7e0ea;font-size:12.5px;color:#66757f;
+    box-shadow:0 1px 1px rgba(20,32,46,.03);
+  }
+  html[data-theme="dark"] .count-pill{background:#1b242e;color:#9fb0c2;}
+  .panel-foot{margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#97a3b1;}
+
+  /* ===== 舞台 ===== */
+  .stage{
+    flex:1;min-width:0;padding:0 30px 72px;
+    display:flex;justify-content:center;align-items:flex-start;
+    height:100%;overflow:auto;overscroll-behavior:contain;
+    scrollbar-width:thin;scrollbar-color:#c2ccd8 transparent;
+    background:
+      radial-gradient(circle at 50% 0,rgba(255,255,255,.95),transparent 62%),
+      radial-gradient(var(--stage-dot) 1px,transparent 1px) 0 0/20px 20px,
+      var(--bg);
+  }
+  .stage::-webkit-scrollbar{width:10px;}
+  .stage::-webkit-scrollbar-thumb{background:#c9d2dd;border-radius:5px;border:2px solid transparent;background-clip:padding-box;}
+  .fit-scale{width:100%;display:flex;justify-content:center;align-items:flex-start;}
+  .fit{width:210mm;margin:0 auto;transform-origin:top left;}
+
+  /* ===== 纸张 ===== */
+  .page{
+    position:relative;width:210mm;min-height:297mm;
+    --c:#111111;                       /* 外观颜色：只作用于线条（框线/勾选框/附件线条），文字始终黑色 */
+    color:#111;
+    padding:20mm 20mm 20mm 23mm;background:var(--paper);   /* 上20 右20 下20 左23 */
+    border-radius:2px;
+    box-shadow:
+      0 0 0 1px rgba(28,43,58,.07),
+      0 1px 3px rgba(28,43,58,.07),
+      0 14px 30px -14px rgba(28,43,58,.24),
+      0 36px 72px -30px rgba(28,43,58,.30);
+    transition:box-shadow .2s;
+    /* 版面字体固定为宋体：Windows 用 SimSun，苹果用宋体-简，安卓/无宋体时回退思源宋体（同为宋体骨架，字宽一致） */
+    font-family:"FangSong","FangSong","仿宋","STFangsong","Noto Serif SC",SimSun,serif;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  }
+
+  table.form{
+    width:100%;border-collapse:collapse;table-layout:fixed;
+    border:1.6pt solid var(--c);
+    font-size:16.5px;line-height:1.5;
+  }
+  table.form td{
+    border:1px solid var(--c);word-break:break-word;overflow-wrap:anywhere;
+  }
+
+  /* LOGO 显示区 = 单元格向内偏移 3mm 的方格 */
+  .hd-logo{position:relative;padding:0;vertical-align:middle;height:auto;}
+  .hd-logo .lg-box{position:absolute;top:3mm;left:3mm;right:3mm;bottom:3mm;
+    display:flex;align-items:center;justify-content:center;}
+  .hd-logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;}
+  .hd-logo .ph{font-size:10px;color:#bbb;letter-spacing:1px;}
+  .hd-org{text-align:center;font-weight:700;font-size:14px;letter-spacing:.8px;padding:1.6mm 2mm;line-height:1.3;}
+
+  .ttl{text-align:center;font-weight:700;font-size:26px;letter-spacing:8px;padding:2.3mm 2mm;line-height:1.22;text-indent:8px;}
+  .k{
+    text-align:center;font-size:16.5px;padding:1.6mm 2mm;height:9mm;letter-spacing:1.2px;
+    background:#fff;white-space:nowrap;line-height:1.45;
+  }
+  .v{text-align:center;font-size:16.5px;padding:1.6mm 3mm;height:9mm;line-height:1.45;}
+  .v.date{white-space:nowrap;font-size:16.5px;letter-spacing:.8px;}
+  .v.left{text-align:left;}
+  .v.code{text-align:center;letter-spacing:.2px;font-size:16.5px;padding-left:1mm;padding-right:1mm;white-space:nowrap;}
+  .lvl{text-align:center;font-size:16.5px;padding:1.6mm 2mm;height:9mm;letter-spacing:1.5px;line-height:1.45;}
+  /* Logo 跨行范围内的"问题等级"行更紧凑 */
+  table.form td.lvrow{padding-top:1.6mm;padding-bottom:1.6mm;line-height:1.45;}
+  .lvl .lv-wrap{display:flex;align-items:center;justify-content:center;gap:4mm;}
+  .lvl .lv-item{display:inline-flex;align-items:center;white-space:nowrap;letter-spacing:1px;}
+  .lvl .box{
+    display:inline-block;width:15px;height:15px;line-height:14px;text-align:center;
+    border:1.2px solid var(--c);margin-left:6px;font-size:13px;vertical-align:1px;font-family:system-ui,sans-serif;
+    color:#111;font-weight:700;
+  }
+  .lvl .box.on{border-color:var(--c);font-weight:700;}
+
+  .body-cell{vertical-align:top;padding:3.6mm 3.6mm;font-size:var(--body-fs);line-height:1.95;text-align:justify;
+             overflow:hidden;overflow-wrap:anywhere;word-break:break-word;}
+  .body-cell .attn{font-size:var(--body-fs);line-height:2;margin:0;letter-spacing:.5px;text-indent:2em;}
+  .body-cell p{margin:0;text-indent:2em;}
+  .body-cell p.gap{text-indent:0;height:3mm;}
+  .body-cell p.gap05{text-indent:0;height:6px;}   /* 致：与正文之间固定 6px 间隙 */
+  .body-cell .empty{color:#c8ced6;font-size:var(--body-fs);text-indent:0;}   /* 空表提示与正文同号，只靠颜色变淡 */
+
+  /* 签署区：左右两格，姓名左上、日期右下 */
+  .sig-row td.sig-cell{padding:4mm 4mm 4.5mm;vertical-align:top;}
+  .sig-inner{
+    display:flex;flex-direction:column;justify-content:space-between;
+    height:26mm;font-size:16.5px;letter-spacing:.5px;
+  }
+  .sig-name{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sig-name b{font-weight:400;}
+  .sig-date{text-align:right;white-space:nowrap;letter-spacing:0;}
+
+  /* ===== 多页容器 ===== */
+  #pages{display:flex;flex-direction:column;align-items:center;gap:22px;}
+
+  /* ===== 附件页 ===== */
+  .page-att{
+    display:flex;flex-direction:column;height:297mm;min-height:297mm;overflow:hidden;
+  }
+  .att-head{
+    display:flex;align-items:baseline;justify-content:space-between;gap:6mm;
+    border-bottom:1.2pt solid var(--c);padding-bottom:2.4mm;margin-bottom:5mm;flex:0 0 auto;
+  }
+  .att-head .att-t{font-size:20px;font-weight:700;letter-spacing:6px;}
+  .att-head .att-n{font-size:15px;letter-spacing:.6px;color:#333;white-space:nowrap;}
+  .att-grid{flex:1 1 auto;display:grid;gap:5mm;min-height:0;align-content:start;justify-content:center;}
+  .att-grid.g1{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);}
+  .att-grid.g2{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr));}
+  .att-grid.g8{grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,minmax(0,1fr));}
+  .att-cell{
+    min-height:0;overflow:hidden;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+  }
+  .att-photo{
+    position:relative;flex:1 1 0;min-height:0;width:100%;
+    display:block;overflow:hidden;
+  }
+  .att-photo img{
+    display:block;width:100%;height:100%;
+    object-fit:contain;object-position:center;
+  }
+  /* 图注：贴在图片左上角，白底浮签 */
+  .att-cap{
+    position:absolute;left:0;top:0;z-index:3;
+    max-width:96%;padding:1mm 2.2mm;
+    background:rgba(255,255,255,.95);
+    border-left:2.5px solid var(--c);
+    font-size:16px;line-height:1.45;letter-spacing:.2px;color:#111;
+    text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    box-shadow:0 1px 2px rgba(0,0,0,.12);
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  }
+
+  .hd-cont{padding:2.2mm 3mm;background:#fafafa;display:table-cell;}
+  .hd-cont .hd-cont-t{font-size:16.5px;font-weight:700;letter-spacing:2px;}
+  .hd-cont .hd-cont-n{float:right;font-size:16.5px;letter-spacing:.6px;color:#333;font-weight:400;}
+
+  /* 附件页版心底线 */
+  .att-rule{flex:0 0 auto;height:0;border-top:1.2pt solid var(--c);margin-top:3.5mm;}
+
+  /* 页脚页码（右下角） */
+  .pg-foot{
+    position:absolute;left:23mm;right:20mm;bottom:15mm;
+    display:flex;justify-content:flex-end;align-items:baseline;
+    font-size:12.5px;letter-spacing:.8px;color:#333;white-space:nowrap;
+  }
+
+  /* 附件说明（正文末尾）：首行空二字，回行与附件名称首字对齐 */
+  .body-cell p.att-note{margin-top:2mm;letter-spacing:.3px;padding-left:5em;text-indent:-3em;}
+
+  .tbl-head,.tbl-row{display:grid;grid-template-columns:18px 88px minmax(0,1fr) 20px;gap:6px;}
+  .tbl-head{
+    align-items:end;font-size:10.5px;color:var(--muted);line-height:1.4;white-space:nowrap;
+    padding-bottom:6px;margin-bottom:8px;border-bottom:1px dashed var(--line);
+  }
+  .tbl-head span:nth-child(-n+3){text-align:center;}   /* 与表格表头一致：序号/检查项目/内容·要求 居中 */
+  .tbl-head.is-empty{display:none;}
+  .tbl-row{align-items:start;margin-bottom:6px;}
+  .tbl-row .idx{font-size:11px;color:var(--muted);text-align:center;padding-top:9px;}
+  /* 明细表行内控件比主表单更紧凑：显式提高选择器权重，避免被通用输入样式覆盖 */
+  .field .tbl-row input,
+  .field .tbl-row textarea{
+    width:100%;height:auto;padding:7px 8px;font-size:12.5px;font-family:inherit;color:var(--ink);line-height:1.5;
+    border:1px solid #d7e0ea;border-radius:6px;background:#fff;outline:none;
+    box-shadow:0 1px 1px rgba(20,32,46,.03);
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  .tbl-row textarea{resize:none;overflow:hidden;min-height:31px;display:block;}
+  .tbl-row input::placeholder,
+  .tbl-row textarea::placeholder{color:var(--muted);opacity:.75;}
+  .tbl-row input:focus,
+  .tbl-row textarea:focus{border-color:var(--input-bd-focus);background:#fff;}
+  .tbl-row .del{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:2px;border-radius:4px;transition:.15s;}
+  .tbl-row .del:hover{color:var(--danger);background:var(--danger-soft);}
+
+  /* 正文内的明细表 */
+  .body-cell table.detail{
+    width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;margin:3.4mm 0 2mm;
+    font-size:var(--body-fs);line-height:1.65;text-indent:0;letter-spacing:0;
+  }
+  .body-cell table.detail th,
+  .body-cell table.detail td{
+    border:1px solid var(--c);padding:1.4mm 2mm;text-align:left;
+    vertical-align:top;text-indent:0;word-break:break-word;overflow-wrap:anywhere;
+  }
+  .body-cell table.detail th{
+    text-align:center;font-weight:700;background:#fafafa;white-space:nowrap;letter-spacing:1px;
+  }
+  .body-cell table.detail th:nth-child(1),
+  .body-cell table.detail td.idx{width:12mm;text-align:center;white-space:nowrap;}
+  .body-cell table.detail th:nth-child(1){letter-spacing:0;padding-left:0;padding-right:0;}
+  .body-cell table.detail th:nth-child(2),
+  .body-cell table.detail td.item{width:32mm;}
+  .body-cell table.detail td.item{text-align:center;}   /* 检查项目列水平居中 */
+  .body-cell table.detail td.req{white-space:pre-wrap;}   /* 内容/要求支持多行 */
+
+  /* 附件工具条：添加 / 清空 / 每页张数 / 已有数量 排成一行 */
+  .att-bar{display:flex;align-items:center;gap:6px;}
+  .att-bar > *{
+    height:32px;border-radius:var(--radius-sm);border:1px solid #d7e0ea;background:#fff;
+    font-size:11.5px;line-height:1;box-shadow:0 1px 1px rgba(20,32,46,.03);
+  }
+  .att-bar .btn{flex:0 0 auto;white-space:nowrap;padding:0 9px;letter-spacing:0;}
+  .att-bar .btn.ghost{color:#7b8794;}
+  .att-bar select{flex:1 1 auto;min-width:0;height:32px;padding:0 18px 0 8px;color:#4a5a6a;text-overflow:clip;}
+  .att-bar .count-pill{flex:0 0 auto;padding:0 8px;white-space:nowrap;color:#5d6c7b;}
+  html[data-theme="dark"] .att-bar select{background:#1b242e;border-color:#2d3947;color:#c8d4e0;}
+  .att-list{margin-top:6px;}
+  .att-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);position:relative;}
+  .att-item:last-child{border-bottom:0;}
+  .att-item .del{
+    flex:0 0 auto;width:24px;height:24px;line-height:1;border:0;border-radius:6px;
+    background:transparent;color:#b3bfcc;font-size:17px;cursor:pointer;transition:.15s;
+  }
+  .att-item .del:hover{color:var(--danger);background:var(--danger-soft);}
+  .att-thumb{
+    width:62px;height:62px;flex:0 0 62px;border:1px solid #d7e0ea;border-radius:7px;
+    overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;
+  }
+  .att-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .att-meta{flex:1;min-width:0;display:flex;align-items:center;gap:6px;}
+  .att-meta .cn{flex:0 0 auto;font-size:12px;font-weight:600;color:#5d6c7b;letter-spacing:.2px;}
+  html[data-theme="dark"] .att-meta .cn{color:#a9b8c7;}
+  .att-meta .cap{
+    flex:1 1 auto;min-width:0;width:100%;padding:6px 8px;font-size:12px;font-family:inherit;color:var(--ink);
+    border:1px solid #d7e0ea;border-radius:6px;background:#fff;outline:none;
+  }
+  .att-meta .cap:focus{border-color:#8fb0cf;background:#fff;}
+  .att-empty{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    margin-top:8px;padding:16px 12px;text-align:center;
+    border:1px dashed #d5e0ec;border-radius:8px;background:#fbfdff;
+  }
+  .att-empty .ae-ico{font-size:20px;line-height:1;opacity:.75;}
+  .att-empty .ae-t{font-size:12.5px;color:#7b8b9c;letter-spacing:.2px;}
+  .att-empty .ae-s{font-size:11px;color:#a8b3c0;letter-spacing:.2px;}
+  html[data-theme="dark"] .att-empty{background:#1a232c;border-color:#2d3947;}
+  html[data-theme="dark"] .att-empty .ae-t{color:#9aa9b8;}
+  html[data-theme="dark"] .att-empty .ae-s{color:#7d8a99;}
+  /* 无可清空内容时按钮置灰 */
+  .btn:disabled,.btn.tiny:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;transform:none;}
+  .btn:disabled:hover,.btn.tiny:disabled:hover{border-color:var(--line);background:#fff;color:inherit;}
+
+  .pg-tip{
+    position:fixed;right:20px;bottom:22px;z-index:90;
+    background:#fff7e6;border:1px solid #f0c98a;color:#8a5a12;
+    font-size:12px;padding:7px 12px;border-radius:8px;
+    opacity:0;transform:translateY(6px);pointer-events:none;transition:.2s;
+  }
+  .pg-tip.on{opacity:1;transform:none;}
+
+  /* ===== 提示条 ===== */
+  .toast{
+    position:fixed;left:50%;bottom:30px;transform:translate(-50%,20px);
+    background:rgba(28,43,58,.94);color:#fff;font-size:13px;padding:10px 18px;border-radius:20px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:80vw;text-align:center;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0);}
+
+  /* ===== 深色主题（纸张保持白色） ===== */
+  html[data-theme="dark"]{
+    --ink:#e6edf5;--accent:#6ea8dc;--accent-soft:#1d2c3b;
+    --line:#2d3947;--bg:#0e141a;--muted:#8b99a8;
+    --input-bg:#1b242e;--input-bg-focus:#202b36;--input-bd-focus:#4a7fae;--stage-dot:rgba(255,255,255,.05);
+    --danger:#e0736a;--danger-soft:#2a1c20;
+  }
+  html[data-theme="dark"] body{background:#0e141a;color:var(--ink);}
+  html[data-theme="dark"] .topbar{background:rgba(18,25,33,.94);border-bottom-color:var(--line);}
+  html[data-theme="dark"] .btn{background:#1b242e;border-color:var(--line);color:var(--ink);}
+  html[data-theme="dark"] .btn:hover{background:#23303c;border-color:#3f4f61;}
+  html[data-theme="dark"] .btn.primary{background:var(--accent);border-color:var(--accent);color:#0b1016;font-weight:700;}
+
+  /* ===== 顶栏：统一按钮尺寸，导出动作合并成一组，整体更简 ===== */
+  .topbar{box-shadow:0 1px 0 rgba(16,24,32,.05);}
+  .brand b{font-size:16.5px;letter-spacing:.2px;}
+  .brand span{color:#8b98a6;}
+  .actions{gap:8px;align-items:center;}
+  .topbar .btn{
+    height:34px;padding:0 14px;border-radius:8px;font-size:13px;font-weight:500;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .15s,border-color .15s,color .15s,transform .1s;
+  }
+  .topbar .btn:active{transform:translateY(1px);}
+  #btnNew{font-weight:600;letter-spacing:.3px;}
+  #btnTheme{color:#48586a;}
+  /* 导出图片 / 打印 / 导出 PDF：一个外框 + 内部分隔线，不再三个边框堆叠 */
+  .tools{
+    display:inline-flex;align-items:center;height:34px;
+    border:1px solid var(--line);border-radius:8px;background:#f6f9fc;overflow:hidden;
+  }
+  .tools .tool{
+    appearance:none;border:0;background:transparent;cursor:pointer;height:100%;
+    padding:0 13px;font:inherit;font-size:13px;color:#3f5062;
+    transition:background .15s,color .15s;white-space:nowrap;
+  }
+  .tools .tool + .tool{box-shadow:inset 1px 0 0 var(--line);}
+  .tools .tool:hover{background:#fff;color:var(--accent);}
+  .tools .tool:active{background:#eaf0f7;}
+  html[data-theme="dark"] .tools{background:#161f28;border-color:var(--line);}
+  html[data-theme="dark"] .tools .tool{color:#c9d5e2;}
+  html[data-theme="dark"] .tools .tool + .tool{box-shadow:inset 1px 0 0 var(--line);}
+  html[data-theme="dark"] .tools .tool:hover{background:#1e2a36;color:#a9cdf1;}
+  html[data-theme="dark"] #btnTheme{color:#c9d5e2;}
+  html[data-theme="dark"] .panel{background:#10171e;border-right-color:var(--line);}
+  html[data-theme="dark"] .panel h2{color:#cfdbe8;border-top-color:#22303c;}
+  html[data-theme="dark"] .tbl-row input,
+  html[data-theme="dark"] .tbl-row textarea{background:#1b242e;border-color:#2d3947;color:#e6edf5;box-shadow:none;}
+  html[data-theme="dark"] .tbl-row input:focus,
+  html[data-theme="dark"] .tbl-row textarea:focus{background:#1b242e;border-color:#4a7fae;}
+  html[data-theme="dark"] .btn.dashed{background:#17212b;border-color:#33414f;color:#a9bacb;}
+  html[data-theme="dark"] .count-pill{background:#1b242e;border-color:#2d3947;box-shadow:none;}
+  html[data-theme="dark"] .panel h2:not(:first-child){border-top-color:var(--line);}
+  html[data-theme="dark"] .field input[type=text],
+  html[data-theme="dark"] .field input[type=date],
+  html[data-theme="dark"] .field select,
+  html[data-theme="dark"] .field textarea{background:#1b242e;border-color:var(--line);color:var(--ink);}
+  html[data-theme="dark"] .field input:focus,
+  html[data-theme="dark"] .field select:focus,
+  html[data-theme="dark"] .field textarea:focus{background:#202b36;border-color:#4a7fae;}
+  html[data-theme="dark"] .thumb{background:#1b242e;border-color:#3a4757;color:#7f8b99;}
+  html[data-theme="dark"] .att-thumb{background:#1b242e;border-color:#3a4757;}
+  html[data-theme="dark"] .att-meta .cap{background:#1b242e;border-color:var(--line);color:var(--ink);}
+  html[data-theme="dark"] .body-cell table.detail th{background:#f2f4f6;}
+  html[data-theme="dark"] .att-item{border-bottom-color:var(--line);}
+  html[data-theme="dark"] .hint{color:#7d8a99;}
+  html[data-theme="dark"] .stage{background:radial-gradient(circle at 50% 0,rgba(45,60,75,.6),transparent 60%),#0b1015;}
+  html[data-theme="dark"] .page{box-shadow:0 2px 6px rgba(0,0,0,.5),0 22px 50px -14px rgba(0,0,0,.65);}
+  html[data-theme="dark"] .toast{background:rgba(40,54,68,.96);color:#eaf1f8;}
+
+  /* 微信内置浏览器不支持下载文件：改为把每页渲染成图片，长按即可保存/转发 */
+  .pic-mode{position:fixed;inset:0;z-index:320;background:#171d24;display:none;}
+  .pic-mode.on{display:flex;flex-direction:column;}
+  .pic-bar{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:10px 14px;
+    background:#141a21;color:#fff;box-shadow:0 8px 18px -12px #000;
+  }
+  .pic-bar .pb-t{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0;}
+  .pic-bar b{font-weight:600;font-size:14px;}
+  .pic-bar .pb-sub{color:#9fb0c2;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pic-bar .pb-num{flex:0 0 auto;color:#cfd8e3;font-size:12px;padding:3px 9px;border-radius:20px;background:rgba(255,255,255,.1);}
+  .pic-bar .pb-num:empty{display:none;}
+  .pic-bar button{
+    flex:0 0 auto;font:inherit;font-size:13px;padding:8px 14px;border-radius:8px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;
+  }
+  .pic-bar button.solid{background:#3f7fbf;border-color:#3f7fbf;}
+  .pic-bar .pb-x{width:34px;height:34px;padding:0;border-radius:50%;border-color:rgba(255,255,255,.22);font-size:15px;line-height:1;}
+  .pic-mode .pic-body{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 34px;}
+  .pic-mode img{display:block;width:100%;max-width:820px;margin:0 auto 14px;background:#fff;border-radius:4px;box-shadow:0 8px 20px -12px #000;}
+
+  .stage{position:relative;flex-direction:column;align-items:center;justify-content:flex-start;}
+
+  /* ===== 响应式 ===== */
+  /* 手机端视图切换条（桌面隐藏） */
+  .mtabs{display:none;}
+
+  @media (max-width:980px){
+    .layout{flex-direction:column;height:auto;min-height:0;overflow:visible;}
+    .panel{width:100%;flex:1 1 auto;height:auto;max-height:none;overflow:visible;
+           border-right:0;border-bottom:0;padding:14px 16px calc(28px + env(safe-area-inset-bottom));}
+    .stage{height:auto;overflow:visible;padding:0 10px 36px;justify-content:flex-start;}
+
+    /* 填写 / 预览 二选一，避免长表单把预览挤到页面很下面 */
+    body:not(.mv-preview) .stage{display:none;}
+    body.mv-preview .panel{display:none;}
+
+    /* 切换条固定在屏幕底部，拇指可直接点 */
+    .mtabs{
+      display:flex;gap:8px;
+      position:fixed;left:0;right:0;bottom:0;z-index:70;
+      padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+      background:#fff;border-top:1px solid var(--line);
+      box-shadow:0 -3px 14px rgba(16,24,32,.08);
+    }
+    html[data-theme="dark"] .mtabs{background:#121920;box-shadow:0 -3px 14px rgba(0,0,0,.5);}
+    html[data-theme="dark"] .topbar{background:#0f161d;}
+    body{padding-bottom:calc(66px + env(safe-area-inset-bottom));}
+    /* 在豆包 App 壳里打开时，底部有平台水印条，把切换条抬起来避免被压住 */
+    body.in-shell .mtabs{bottom:38px;}
+    body.in-shell{padding-bottom:calc(104px + env(safe-area-inset-bottom));}
+    .mtab{
+      flex:1;min-height:40px;padding:0 10px;border-radius:9px;cursor:pointer;
+      border:1px solid var(--line);background:transparent;color:var(--ink);
+      font-family:inherit;font-size:14px;font-weight:600;letter-spacing:.5px;
+    }
+    .mtab.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+    /* 顶栏：功能按钮排两行，每行三等分，拇指大小、不换行不遮挡 */
+    .topbar{padding:10px 12px;gap:8px;position:static;
+            background:rgba(255,255,255,.98);backdrop-filter:none;-webkit-backdrop-filter:none;}
+    .brand{display:none;}
+    .actions{
+      flex:1 1 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:8px;justify-content:stretch;
+    }
+    .actions .btn{
+      width:100%;height:38px;min-height:38px;padding:0 4px;border-radius:8px;
+      font-size:13px;letter-spacing:0;white-space:nowrap;overflow:hidden;
+    }
+    #btnNew{grid-area:1/1/2/2;}  #btnSample{grid-area:1/2/2/3;}  #btnTheme{grid-area:1/3/2/4;}
+    .tools{
+      grid-area:2/1/3/4;width:100%;height:38px;
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    }
+    .tools .tool{width:100%;padding:0 2px;font-size:13px;text-align:center;}
+    /* 填写页不放导出按钮：导出只在预览视图的顶栏出现，避免误触 */
+    body:not(.mv-preview) .tools{display:none;}
+
+    /* 填写视图：新建 / 载入示例 / 主题 这一行也钉在屏幕顶部，翻表单时不动 */
+    body:not(.mv-preview) .topbar{
+      position:fixed;left:0;right:0;top:0;z-index:90;
+      padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
+      border-bottom:1px solid var(--line);
+    }
+    body:not(.mv-preview) .layout{padding-top:calc(var(--topH) + 6px);}
+    .tools.solo{grid-template-columns:1fr;}
+
+    /* 预览视图：顶栏只留“导出图片 / 打印 / 导出 PDF”，钉在屏幕顶部，滚多远都在 */
+    body.mv-preview .topbar{
+      position:fixed;left:0;right:0;top:0;z-index:90;display:block;
+      padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
+      border-bottom:1px solid var(--line);
+    }
+    body.mv-preview #btnNew,
+    body.mv-preview #btnSample,
+    body.mv-preview #btnTheme{display:none;}
+    body.mv-preview .actions{display:block;width:100%;}
+    /* 三个导出按钮各自独立：去掉原来的连体边框与分隔线，等宽、等距、各自成块 */
+    body.mv-preview .tools{
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+      width:100%;height:auto;background:none;border:0;border-radius:0;overflow:visible;
+    }
+    body.mv-preview .tools .tool{
+      height:40px;padding:0 6px;font-size:13.5px;
+      border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);
+      box-shadow:0 1px 2px rgba(20,32,46,.05);
+    }
+    body.mv-preview .tools .tool + .tool{box-shadow:0 1px 2px rgba(20,32,46,.05);}
+    body.mv-preview .tools .tool:active{background:var(--accent-soft);border-color:#b9c8d9;}
+    html[data-theme="dark"] body.mv-preview .tools{background:none;border:0;}
+    html[data-theme="dark"] body.mv-preview .tools .tool{
+      background:#212c38;border-color:#3a4757;color:#d3dfeb;box-shadow:none;
+    }
+    html[data-theme="dark"] body.mv-preview .tools .tool:active{background:#2a3746;border-color:#4a5f74;}
+    html[data-theme="dark"] body.mv-preview .tools .tool + .tool{box-shadow:none;}
+    /* 顶栏脱离文档流，预览区上方让出它的高度，不被压住 */
+    body.mv-preview .stage{padding-top:calc(var(--topH) + 8px);}
+
+    /* 预览纸张：手机上留白更紧凑、阴影更轻，滚起来不费劲 */
+    .stage{padding:0 8px calc(18px + env(safe-area-inset-bottom));}
+    #pages{gap:14px;padding-top:8px;}
+    .page{
+      border-radius:3px;
+      box-shadow:0 1px 2px rgba(28,43,58,.14),0 12px 26px -14px rgba(28,43,58,.38);
+    }
+
+    /* iOS 聚焦输入框不放大：字号不小于 16px */
+    input[type="text"],input[type="date"],select,textarea{font-size:16px !important;}
+    .code-field .code-prefix{font-size:15px;letter-spacing:.2px;}
+    .panel h2{margin:14px 0 9px;padding-top:11px;}
+    .grid2{gap:10px;}
+    .field{margin-bottom:12px;}
+    .lvl .box{width:18px;height:18px;line-height:17px;font-size:15px;margin-left:7px;}
+    .hint{font-size:12px;line-height:1.6;}
+
+    /* —— 手机端控件统一：一律 38px 高、9px 圆角、左右 12px 内边距 —— */
+    .panel .field input[type=text],
+    .panel .field input[type=date],
+    .panel .field input[type=number],
+    .panel .field select{height:38px;border-radius:9px;padding:0 12px;}
+    .panel .field textarea{border-radius:9px;padding:10px 12px;}
+    .panel .code-field{height:38px;border-radius:9px;}
+    .panel .code-field input[type=text]{height:100%;border-radius:0;padding:0 10px;}
+    .panel .seg{height:38px;border-radius:9px;}
+    .panel .btn.tiny{height:38px;padding:0 14px;border-radius:9px;font-size:13px;}
+    .panel .count-pill{height:38px;padding:0 10px;border-radius:9px;font-size:13px;}
+    .panel .switch{min-height:34px;font-size:13.5px;}
+    .panel .field > label:not(.switch){font-size:12.5px;}
+
+    /* 附件工具条：高度齐平、间距一致，窄屏也不挤成一团 */
+    .att-bar{gap:8px;}
+    .att-bar select{height:38px;border-radius:9px;font-size:15px;}
+    .att-bar .btn{height:38px;padding:0 12px;}
+
+    /* Logo 一行：左图右键，按钮上下排布且等宽 */
+    .logo-row{gap:12px;}
+    .logo-row .thumb{width:116px;height:86px;flex:0 0 116px;padding:6px;}
+    .logo-ops{flex:1 1 auto;width:auto;gap:8px;}
+    .logo-ops .btn.tiny{height:36px;font-size:13.5px;}
+
+    /* 明细表行：右侧删除键给足点击区，内容列留宽一点 */
+    .tbl-head,.tbl-row{grid-template-columns:16px 88px minmax(0,1fr) 26px;gap:6px;}
+    .tbl-row input,.tbl-row textarea{min-height:38px;border-radius:9px;}
+    .tbl-row .del{width:26px;height:26px;font-size:17px;}
+
+    /* 附件条目：缩略图、图号、说明框一线对齐，说明框与其它输入框同高 */
+    .att-item{gap:10px;padding:10px 0;}
+    .att-thumb{width:80px;height:60px;flex:0 0 80px;border-radius:8px;}
+    .att-meta{gap:8px;}
+    .att-meta .cn{font-size:13px;}
+    .att-meta .cap{height:38px;border-radius:9px;padding:0 10px;}
+    .att-item .del{width:30px;height:30px;font-size:18px;}
+
+    /* 导出图片：顶栏压扁一点，图片铺满宽度 */
+    .pic-bar{padding:9px 12px;gap:8px;}
+    .pic-bar b{font-size:13.5px;}
+    .pic-bar .pb-sub{font-size:11.5px;}
+    .pic-bar button.solid{padding:7px 12px;font-size:12.5px;}
+    .pic-mode .pic-body{padding:12px 12px 30px;}
+  }
+
+  /* ===== 打印 ===== */
+  @media print{
+    @page{size:A4;margin:0;}
+    html,body{height:auto !important;overflow:visible !important;background:#fff !important;color:#111 !important;}
+    body{padding:0 !important;}   /* 手机端底栏的安全区留白不能带进打印，否则会多出一张空白纸 */
+    .topbar,.panel,.toast,.pg-tip,.mtabs{display:none !important;}
+    body:not(.mv-preview) .stage{display:block !important;}   /* 手机端从"填写"直接打印也要有内容 */
+    .layout,.stage{display:block !important;height:auto !important;max-height:none !important;
+                   overflow:visible !important;padding:0 !important;background:#fff !important;}
+    .fit{transform:none !important;width:auto !important;height:auto !important;margin:0 !important;}
+    .fit-scale{display:block !important;height:auto !important;width:auto !important;}
+    /* 打印时去掉预览用的页间距与手机缩放，避免多页溢出空白纸、内容被缩小 */
+    #pages{gap:0 !important;padding:0 !important;width:auto !important;
+           transform:none !important;transform-origin:0 0 !important;}
+    #pages > *{margin:0 !important;break-inside:avoid;page-break-inside:avoid;}
+    /* 每张纸都略矮于 A4：部分手机打印服务按 297mm 取整会多顶出一张空白纸 */
+    /* 内容确实超出时让纸面长高，宁可多一张也不裁掉表格内容 */
+    /* 注意：这里只留一条 .page 规则，若再写一条 min-height:297mm 会把 296.6mm 覆盖掉 */
+    .page{
+      width:210mm;height:auto;min-height:296.6mm;max-height:none;overflow:visible;
+      margin:0;padding:20mm 20mm 20mm 23mm;
+      box-shadow:none !important;background:#fff !important;border-radius:0 !important;
+    }
+    table.form td{border-color:var(--c) !important;}
+    .page-att{height:296mm;}
+    tr,td{page-break-inside:avoid;}
+    .body-cell table.detail{break-inside:auto;}
+    .body-cell table.detail tr{break-inside:avoid;page-break-inside:avoid;}
+    .body-cell table.detail thead{display:table-header-group;}
+  }
+  /* 键盘可达性：只在键盘聚焦时显示描边，不影响鼠标操作观感 */
+  .btn:focus-visible,.tool:focus-visible,.mtab:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;}}
+</style> </head><body><header class="topbar"><div class="brand"><b>工程管理通知单生成器</b><span>填写内容 · 实时生成 · A4 打印导出</span></div><div class="actions"><button class="btn primary" id="btnNew">➕ 新建一张</button><button class="btn" id="btnSample">📋 载入示例</button><div class="tools" id="toolGroup"><button class="tool" id="btnImages" title="把每页导出成图片，可长按或逐张保存">🖼️ 导出图片</button><button class="tool" id="btnPrint" title="调用系统打印，可直接打印或另存为 PDF">🖨️ 打印</button><button class="tool" id="btnPdf" title="生成 PDF 文件并下载，文件名按“表格编号+表格类型+致”">⬇️ 导出 PDF</button></div><button class="btn" id="btnTheme" title="切换深色 / 浅色主题">🌙 深色</button></div></header><div class="mtabs" id="mtabs"><button class="mtab on" data-view="form">填写</button><button class="mtab" data-view="preview">预览</button></div><main class="layout"><section class="panel">
+  <!-- 页眉与表头 -->
+  <h2>页眉与表头</h2>
+  <div class="field">
+    <label>页眉 Logo</label>
+    <div class="logo-row">
+      <div class="thumb" id="thumbLogo"><img id="logoImg" alt="Logo"></div>
+      <div class="logo-ops">
+        <button class="btn tiny" id="btnPickLogo">选择图片</button>
+        <button class="btn tiny ghost" id="btnClearLogo">移除</button>
+      </div>
+    </div>
   </div>
-  <div class="actions">
-    <button class="btn primary" id="btnNew">新建一张</button>
-    <button class="btn" id="btnSample">载入示例</button>
-    <button class="btn" id="btnPrint">打印 / PDF</button>
-    <button class="btn" id="btnCopy">复制文字</button>
-    <button class="btn" id="btnTheme" title="切换深色 / 浅色主题">🌙 深色</button>
-    <button class="btn danger" id="btnClear">清空</button>
+  <div class="field"><label for="fOrg">页眉公司名称</label><input type="text" id="fOrg" placeholder="例：××公司建筑工程事业部工程管理表格"></div>
+  <div class="field"><label for="fTitle">表格类型</label><select id="fTitle"><option value="工程管理通知单" selected>工程管理通知单</option><option value="安全管理通知单">安全管理通知单</option><option value="处罚通知单">处罚通知单</option></select></div>
+  <div class="grid2">
+    <div class="field">
+      <label for="fCode">表格编号</label>
+      <div class="code-field"><span class="code-prefix" id="codePrefix">GC20260911-</span><input type="text" id="fCode" inputmode="numeric" maxlength="2" placeholder="01" aria-label="两位序号"></div>
+    </div>
+    <div class="field">
+      <label>问题等级</label>
+      <div class="seg" id="segLevel"><label><input type="radio" name="level" value="一般" checked><span>一般</span></label><label><input type="radio" name="level" value="严重"><span>严重</span></label></div>
+    </div>
   </div>
-</header>
+  <div class="hint" id="codeHint">前缀随类型和日期自动生成，仅可改末两位</div>
 
-<main class="layout">
-  <!-- ===== 填写区 ===== -->
-  <section class="panel">
+  <!-- 收发信息 -->
+  <h2>收发信息</h2>
+  <div class="field"><label for="fTo">主送单位</label><input type="text" id="fTo" placeholder="例：××建筑劳务分包有限公司"></div>
+  <div class="field"><label for="fFrom">发文单位</label><input type="text" id="fFrom" placeholder="例：××项目部"></div>
+  <div class="grid2">
+    <div class="field"><label for="fSigner">签发人</label><input type="text" id="fSigner" placeholder="姓名，可留空手签"></div>
+    <div class="field"><label for="fDate">发文时间</label><input type="date" id="fDate"></div>
+  </div>
 
-    <div class="sec">
-      <h2>页眉 Logo</h2>
-      <div class="logo-row">
-        <div class="thumb logo-thumb" id="thumbLogo">未选择</div>
-        <div class="logo-ops">
-          <button class="btn tiny" data-pick="logo">选择图片</button>
-          <button class="btn tiny ghost" data-clear="logo">移除</button>
-        </div>
-      </div>
-      <p class="hint">建议透明底 PNG，高度 14mm</p>
+  <!-- 正文 -->
+  <h2>正文</h2>
+  <div class="field"><label for="fAttn">致（受文班组）</label><input type="text" id="fAttn" placeholder="例：陈玉华班组、黄少飞班组"><div class="hint">留空则不显示此行。</div></div>
+  <div class="field"><label for="fBody">正文内容</label><textarea id="fBody" rows="10" placeholder="逐条写明施工内容、完成时间与整改要求"></textarea><div class="hint">每行一段，自动首行缩进。</div></div>
+  <div class="field">
+    <label class="switch"><input type="checkbox" id="fTableOn"><span>附明细表</span></label>
+    <div class="sub-card" id="tblEditor">
+      <div class="tbl-head" id="tblHead"><span class="h-idx">序号</span><span>检查项目</span><span>内容 / 要求</span><span></span></div>
+      <div id="tblRows"></div>
+      <button class="btn tiny block dashed" id="btnAddRow">＋ 添加一行</button>
     </div>
+  </div>
+  <div class="field">
+    <label class="switch"><input type="checkbox" id="fTailOn"><span>显示正文结尾</span></label>
+    <div class="sub-card"><textarea id="fTailText" rows="3" placeholder="例：请于×月×日前完成整改并书面回复。"></textarea></div>
+    <div class="hint">显示在明细表之后、附件之前。</div>
+  </div>
 
-    <div class="sec">
-      <h2>基础信息</h2>
-
-      <div class="field">
-        <label for="fType">通知类型</label>
-        <select id="fType">
-          <option value="ty">通用通知</option>
-          <option value="zg">工程管理通知</option>
-          <option value="aq">安全管理通知</option>
-          <option value="jl">监理通知单</option>
-          <option value="cf">处罚通知单</option>
-          <option value="hy">会议通知</option>
-          <option value="lx">联系函</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="fTitle">标题</label>
-        <input type="text" id="fTitle" placeholder="例如：工程管理通知">
-      </div>
-
-      <div class="row2">
-        <div class="field">
-          <label for="fNo">编号</label>
-          <input type="text" id="fNo" placeholder="TZ-20261219-001">
-        </div>
-        <div class="field">
-          <label for="fDate">日期</label>
-          <input type="date" id="fDate">
-        </div>
-      </div>
-      <p class="hint">编号前缀随类型切换，日期变则编号日期段同步</p>
-
-      <div class="field">
-        <label for="fTo">主送单位</label>
-        <input type="text" id="fTo" placeholder="例如：××建筑工程有限公司 ××项目部">
-      </div>
-
-      <div class="field">
-        <label for="fFrom">发文单位（落款）</label>
-        <input type="text" id="fFrom" placeholder="例如：××建设监理有限公司">
-      </div>
-
-      <label class="switch-row">
-        <span>显示部门</span>
-        <input type="checkbox" id="fDeptOn">
-      </label>
-      <input class="switch-input" type="text" id="fDept" placeholder="某部门">
-
-      <label class="switch-row">
-        <span>显示抄送</span>
-        <input type="checkbox" id="fCcOn">
-      </label>
-      <input class="switch-input" type="text" id="fCC" placeholder="建设单位、施工单位">
-
-      <label class="switch-row">
-        <span>显示签发人</span>
-        <input type="checkbox" id="fSignerOn">
-      </label>
-      <input class="switch-input" type="text" id="fSigner" placeholder="张××">
+  <!-- 附件 -->
+  <h2>附件</h2>
+  <div class="field">
+    <label class="switch"><input type="checkbox" id="fAttOn" checked><span>正文后显示"附件"及内容</span></label>
+    <div class="hint">关闭后附件说明与附件页一起隐藏。</div>
+  </div>
+  <div class="field"><label for="fAttText">附件说明（每行一项）</label><textarea id="fAttText" rows="2" placeholder="例：现场照片 3 张"></textarea></div>
+  <div class="field">
+    <label>附件图片</label>
+    <div class="att-bar">
+      <button class="btn tiny" id="btnPickAtt" title="可从相册一次选多张">＋ 添加图片</button>
+      <select id="fPerPage" title="每页放几张照片" aria-label="每页张数">
+        <option value="1">每页1张</option>
+        <option value="2" selected>每页2张</option>
+        <option value="8">每页8张</option>
+      </select>
+      <span class="count-pill" id="attCount" title="已添加图片数量">共 0 张</span>
+      <button class="btn tiny ghost" id="btnClearAtt" title="清空全部附件图片">清空</button>
     </div>
+    <div class="hint" id="attCapHint">图片编号按顺序自动显示，说明可留空。</div>
+  </div>
+  <div class="att-list" id="attList"></div>
 
-    <div class="sec">
-      <h2>正文内容</h2>
+  <!-- 签署区 -->
+  <h2>签署区</h2>
+  <div class="field">
+    <label class="switch"><input type="checkbox" id="fOwnerOn" checked><span>显示"工程负责人"栏</span></label>
+    <div class="sub-card"><input type="text" id="fOwner" placeholder="姓名，可留空手签"></div>
+  </div>
+  <div class="field">
+    <label class="switch"><input type="checkbox" id="fRecvOn" checked><span>显示"签收人"栏</span></label>
+    <div class="sub-card"><input type="text" id="fRecv" placeholder="姓名，可留空手签"></div>
+  </div>
+  <div class="field">
+    <label class="switch"><input type="checkbox" id="fSignDate"><span>签署日期自动填为发文时间</span></label>
+    <div class="hint">不勾选则留空，便于手写。</div>
+  </div>
+  <p class="panel-foot">内容自动保存在本机；导出与打印均为 A4 版式。</p>
+</section><section class="stage" id="stage"><div class="fit-scale" id="fitScale"><div class="fit" id="fit"><div id="pages"></div></div></div></section></main><div class="pic-mode" id="picMode"><div class="pic-bar"><div class="pb-t"><b>导出图片</b><span class="pb-sub" id="pbSub">长按图片可保存</span></div><span class="pb-num" id="pbNum"></span><button class="solid" id="picDl">下载全部</button><button class="pb-x" id="picClose" aria-label="关闭">✕</button></div><div class="pic-body" id="picBody"></div></div><input type="file" id="fileLogo" accept="image/*" hidden><input type="file" id="fileAtt" accept="image/*" multiple hidden><div class="pg-tip" id="pgTip">正文超过一页，打印将自动分页</div><div class="toast" id="toast"></div> <script>
+(function(){
+  'use strict';
 
-      <div class="field">
-        <label for="fBody">正文</label>
-        <textarea id="fBody" rows="9" placeholder="请填写通知事项的具体内容……"></textarea>
-        <p class="hint">每行一段，超长自动续页</p>
-      </div>
+  /* ========== 1. 常量与状态 ========== */
+  var KEY = 'gc-notice-draft-v1';
+  var THEME_KEY = 'gc-notice-theme-v1';
+  /* 默认公司 Logo：以 base64 内嵌在文件里，断网也能正常显示 */
+  var LOGO_DEFAULT = 'data:image/png;base64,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';
 
-      <label class="switch-row">
-        <span>附明细表</span>
-        <input type="checkbox" id="fTableOn">
-      </label>
+  /* ========== 示例：每次“载入示例”随机生成一套完整内容 ========== */
+  var RND = {
+    int:function(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); },
+    pick:function(a){ return a[Math.floor(Math.random() * a.length)]; },
+    take:function(a, n){
+      var r = a.slice();
+      for(var i = r.length - 1; i > 0; i--){
+        var j = Math.floor(Math.random() * (i + 1)), t = r[i]; r[i] = r[j]; r[j] = t;
+      }
+      return r.slice(0, Math.min(n, r.length));
+    }
+  };
 
-      <div class="tbl-editor" id="tblEditor">
-        <div id="tblRows"></div>
-        <button class="add-row" id="btnAddRow">+ 添加一行</button>
-      </div>
-    </div>
+  var GEN = {
+    surname:['张','王','李','赵','刘','陈','杨','黄','周','吴','徐','孙','马','朱','胡','郭','何','高'],
+    given:['建国','海涛','国强','玉华','少飞','志强','晓东','文军','卫东','立新','永刚','春生','建华','明辉','振宇','俊峰','利民','德胜'],
+    city:['河南','郑州','洛阳','新乡','许昌','开封','安阳','焦作'],
+    brand:['宏达','嘉和','恒基','中泰','鑫源','瑞丰','华宇','正大','鼎盛','联诚','安泰','长兴'],
+    suffix:['建筑劳务分包有限公司','建设工程有限公司','劳务服务有限公司','建筑安装工程有限公司'],
+    project:['1#厂房','2#厂房','3#厂房','4#厂房','综合楼','地下车库','门卫及围墙','厂区管网'],
+    works:[
+      { n:'3#厂房钢结构', t:'屋面系统' },
+      { n:'1#楼二次结构', t:'砌体与构造柱' },
+      { n:'地下车库地坪', t:'金刚砂耐磨地坪' },
+      { n:'2#厂房外装', t:'外墙真石漆' },
+      { n:'综合楼屋面', t:'防水工程' },
+      { n:'厂区管网', t:'室外给排水' },
+      { n:'4#楼机电', t:'桥架与配管' },
+      { n:'门卫及围墙', t:'主体结构' }
+    ],
+    crew:['钢结构','砌筑','抹灰','水电安装','地坪','防水','保温','装饰','架子','钢筋','模板','混凝土'],
+    rows:[
+      { a:'钢结构屋面', b:'封顶完成，屋面板固定牢固、无渗漏' },
+      { a:'砌体工程',   b:'灰缝饱满，构造柱、压顶按图施工' },
+      { a:'地坪工程',   b:'平整度≤5mm，无起砂、开裂' },
+      { a:'防水工程',   b:'附加层、收头符合规范，蓄水试验合格' },
+      { a:'临边防护',   b:'防护栏杆、安全网、洞口盖板齐全有效' },
+      { a:'临时用电',   b:'三级配电两级保护，配电箱上锁专人管理' },
+      { a:'材料堆放',   b:'分类码放整齐，标识清晰，消防通道畅通' },
+      { a:'脚手架',     b:'连墙件、剪刀撑齐全，脚手板满铺固定' },
+      { a:'高处作业',   b:'安全带高挂低用，作业面设置生命线' },
+      { a:'成品保护',   b:'已完工程覆盖保护，禁止交叉污染' },
+      { a:'施工资料',   b:'检验批、隐蔽验收记录与实体同步' },
+      { a:'文明施工',   b:'工完场清，建筑垃圾集中清运' }
+    ],
+    defects:['砌体灰缝饱满度不足、局部出现通缝','混凝土表面存在蜂窝、麻面，观感质量差',
+             '防水附加层未按图施工，阴角未做圆弧处理','地坪平整度超偏，局部起砂',
+             '外墙涂料色差明显、流坠未处理','钢筋保护层垫块缺失，间距过大'],
+    hazards:['临边防护栏杆缺失，未挂设安全网','洞口盖板未固定，存在坠落风险',
+             '配电箱未上锁，一闸多机、私拉乱接','高处作业人员未系安全带',
+             '脚手架连墙件缺失，剪刀撑不连续','易燃材料堆放区未配置灭火器'],
+    violations:['未经审批擅自夜间施工','拒不执行项目部停工整改指令','特种作业人员无证上岗',
+                '现场材料乱堆乱放，堵塞消防通道','未按施工方案施工，擅自变更工序']
+  };
 
-    <div class="sec">
-      <h2>正文结尾</h2>
+  var THEMES = {
+    '进度':{
+      title:'工程管理通知单',
+      open:'为保障合同工期与节点目标，现就{work}{task}的进度要求通知如下，请各班组遵照执行。',
+      items:['{work}{task}于{d1}前全部完成，具备验收条件。',
+             '劳动力按计划足额到位，每日报送完成量与次日计划。',
+             '材料、机具提前报进场计划，不得因待料停工、窝工。',
+             '工序穿插提前准备，已完工程及时报验，不得以未验收为由拖延。',
+             '遇影响进度的问题当日上报项目部协调，不得擅自停工。'],
+      close:'以上节点每提前一天奖励{money}元，每滞后一天处罚{money}元，累计计入结算。'
+    },
+    '质量':{
+      title:'工程管理通知单',
+      open:'近期检查发现{work}存在质量问题，现就整改要求通知如下，请立即组织整改。',
+      items:['{defect}，须按规范返工处理，整改后报项目部复验。',
+             '加强过程自检、互检，隐蔽工程未经验收不得覆盖。',
+             '原材料、半成品进场先报验，不合格材料一律退场。',
+             '严格按技术交底施工，不得擅自变更做法。',
+             '实测实量数据上墙，偏差超标的立即整改。'],
+      close:'请于{d1}前完成整改并书面回复，逾期未整改的按合同约定处理。'
+    },
+    '安全':{
+      title:'安全管理通知单',
+      open:'在{work}作业面检查中发现安全隐患，现就整改要求通知如下，请立即落实。',
+      items:['{hazard}，立即停止相关作业并整改到位。',
+             '作业人员正确佩戴安全帽、安全带，特种作业持证上岗。',
+             '每日班前进行安全交底，隐患整改情况当日反馈。',
+             '动火作业办理审批手续，配备灭火器材和看火人。',
+             '临边、洞口作业面设置防护并挂设警示标识。'],
+      close:'上述隐患须于{d1}前整改完毕，逾期未整改的按项目安全管理制度处罚。'
+    },
+    '处罚':{
+      title:'处罚通知单',
+      open:'经核查，{work}存在违反项目管理规定的行为，现依合同及项目管理制度作出如下处理。',
+      items:['{violation}，违反项目现场管理相关规定。',
+             '责令限期整改，并按合同约定承担违约责任。',
+             '相关责任人按项目部奖惩办法一并处理。',
+             '整改完成前暂停该部位计量与验收。'],
+      close:'请于{d1}前完成整改并缴纳罚款{money}元，逾期将加倍处罚并追究相关责任。'
+    }
+  };
 
-      <label class="switch-row">
-        <span>在正文末尾显示该段</span>
-        <input type="checkbox" id="fTailOn">
-      </label>
-      <textarea class="switch-input" id="fTailText" rows="3" placeholder="例如：现责令你单位于 ____ 年 __ 月 __ 日前完成整改……"></textarea>
-      <p class="hint">常用于统一印的整改要求，可随时关闭</p>
-    </div>
+  function genPerson(used){
+    var n, guard = 0, total = GEN.surname.length * GEN.given.length;
+    /* 组合可能被用尽：加尝试上限，超过则追加序号兜底，避免极端情况下 do-while 死循环 */
+    do { n = RND.pick(GEN.surname) + RND.pick(GEN.given); } while(used[n] && ++guard < total * 2);
+    if(used[n]) n = n + guard;
+    used[n] = 1;
+    return n;
+  }
+  function fillTpl(str, map){
+    return String(str).replace(/\{(\w+)\}/g, function(_, k){ return map[k] == null ? '' : map[k]; });
+  }
 
-    <div class="sec">
-      <h2>附件</h2>
+  /* 随机生成一份示例（主题、单位、人名、正文、明细、期限、奖惩金额都随机） */
+  function genSample(){
+    var theme = RND.pick(['进度','质量','安全','处罚']);
+    var T = THEMES[theme];
+    var work = RND.pick(GEN.works);
+    var date = todayStr();
+    var due1 = addDays(date, RND.int(4, 12));            /* 整改 / 完成期限 */
+    var due2 = addDays(due1, RND.int(2, 5));             /* 书面回复期限 */
+    var money = RND.int(2, 10) * 50;                     /* 奖惩金额 */
+    var used = {};
+    var signer = genPerson(used), owner = genPerson(used), recv = genPerson(used);
+    var crews = RND.take(GEN.crew, RND.int(1, 2));
+    var map = { work:work.n, task:work.t, d1:cnText(due1), d2:cnText(due2), money:money,
+                defect:RND.pick(GEN.defects), hazard:RND.pick(GEN.hazards),
+                violation:RND.pick(GEN.violations) };
 
-      <label class="switch-row">
-        <span>显示附件</span>
-        <input type="checkbox" id="fAttachOn">
-      </label>
+    var body = [fillTpl(T.open, map)];
+    var picked = RND.take(T.items, RND.int(2, 3));
+    for(var i=0;i<picked.length;i++) body.push((i + 1) + '.' + fillTpl(picked[i], map));
+    body.push(fillTpl(T.close, map));
 
-      <div class="field">
-        <label for="fAttach">附件说明</label>
-        <textarea id="fAttach" rows="2" placeholder="现场照片 3 张"></textarea>
-      </div>
+    var rows = RND.take(GEN.rows, RND.int(3, 5));
+    var photos = samplePhotos(RND.int(2, 3));
+    /* 附件说明里的张数与实际插入的示意照片数保持一致 */
+    var attText = '现场照片 ' + photos.length + ' 张' + (Math.random() < .5 ? '\n整改前后对比照片 2 张' : '');
+    /* 编号：前缀随表格类型、日期取当天，序号每次载入示例都从 01 起（仅作示范，不占用流水号） */
+    var pref = { '工程管理通知单':'GC', '安全管理通知单':'AQ', '处罚通知单':'CF' }[T.title] + date.replace(/-/g, '');
+    var seq = 1;
 
-      <div class="btn-row">
-        <button class="btn tiny" data-pick="att">添加图片</button>
-        <button class="btn tiny ghost" data-clear="att">清空附件</button>
-        <select id="fPerPage" class="mini-select" title="每页张数">
-          <option value="1">1 张 / 页</option>
-          <option value="2" selected>2 张 / 页</option>
-          <option value="6">6 张 / 页</option>
-        </select>
-      </div>
+    return {
+      /* 页眉公司名称不参与随机，固定走默认值（可在左侧自行修改） */
+      title:T.title,
+      code:pref + '-' + pad2(seq),
+      to:RND.pick(GEN.city) + RND.pick(GEN.brand) + RND.pick(GEN.suffix),
+      from:RND.pick(GEN.project) + '项目部',
+      signer:signer, owner:owner, recv:recv,
+      date:date,
+      level:(theme === '处罚' || Math.random() < .25) ? '严重' : '一般',
+      attn:crews.map(function(c){ return c + '班组'; }).join('、'),
+      body:body.join('\n'),
+      rows:rows.map(function(r){ return { a:r.a, b:r.b }; }),
+      attText:attText,
+      tailText:'本通知自签发之日起执行，请于' + cnText(due2) + '前完成整改并书面回复；逾期未整改的按合同约定处理。',
+      perPage:2,
+      attImgs:photos
+    };
+  }
 
-      <div class="att-list" id="attList"></div>
-      <div class="att-caps" id="attCaps"></div>
-      <p class="hint">图片接在单据后自动生成附件页，等比缩放不裁切</p>
-    </div>
+  /* 页眉公司名称的默认值：不随机，示例与新建都回到这一个名称 */
+  var DEFAULT_ORG = '河南省安装集团有限责任公司建筑工程事业部工程管理表格';
 
-    <div class="sec">
-      <h2>回复要求</h2>
+  var LINE = '#111111';             /* 线条颜色固定黑色（表框、勾选框、附件线条） */
+  var state = {
+    logo:LOGO_DEFAULT, logoOn:true,
+    org:DEFAULT_ORG,
+    title:'工程管理通知单',
+    code:'',
+    level:'一般',
+    to:'', from:'', signer:'',
+    date:todayStr(),                 /* 默认发文时间＝当天 */
+    attn:'', body:'',
+    ownerOn:true, owner:'', recvOn:true, recv:'', signDate:false,
+    tableOn:false, rows:[], tailOn:false, tailText:'',
+    attOn:true, attText:'现场照片 3 张', attImgs:[], perPage:2
+  };
 
-      <label class="switch-row">
-        <span>显示回复要求</span>
-        <input type="checkbox" id="fReplyOn">
-      </label>
+  var _el = {};
+  function $(id){ return _el[id] || (_el[id] = document.getElementById(id)); }
+  var pagesEl = $('pages'), stageEl = $('stage'), fitEl = $('fit'), fitScaleEl = $('fitScale'), thumbLogo = $('thumbLogo'), logoImg = $('logoImg');
+  var panelEl = document.querySelector('.panel');
+  var pageEl = null;
 
-      <div class="reply-opts">
-        <label class="ropt"><input type="radio" name="fReply" value="days" id="fReplyDays"> 请
-          <input type="number" id="fReplyN" min="1" max="30" value="3" class="num"> 日内回复</label>
-        <label class="ropt"><input type="radio" name="fReply" value="none" id="fReplyNone"> 无需回复</label>
-      </div>
-      <p class="hint">选中项在单据上打勾</p>
-    </div>
+  var _escRe = /[&<>"']/;
+  /* ========== 2. 通用工具 ========== */
+  function esc(s){
+    s = (s == null ? '' : String(s));
+    if(!_escRe.test(s)) return s;
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function lines(s){
+    return String(s || '').split(/\r?\n/).map(function(t){ return t.trim(); }).filter(Boolean);
+  }
+  function cnDate(v){
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+    if(!m) return '';
+    return m[1] + ' 年 ' + parseInt(m[2],10) + ' 月 ' + parseInt(m[3],10) + ' 日';
+  }
+  /* 日期加减天数：'2026-12-17' + 7 → '2026-12-24' */
+  function addDays(iso, n){
+    var d = new Date(String(iso || '') + 'T00:00:00');
+    if(isNaN(d.getTime())) d = new Date();
+    d.setDate(d.getDate() + n);
+    var p = function(x){ return (x < 10 ? '0' : '') + x; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
 
-    <div class="sec">
-      <h2>配色与边框</h2>
+  /* 数字日期 → 中文日期（2026年12月23日） */
+  function cnText(v){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
+    return m ? (m[1] + '年' + parseInt(m[2],10) + '月' + parseInt(m[3],10) + '日') : String(v || '');
+  }
 
-      <div class="swatches" id="swatches">
-        <button class="sw on" data-accent="#E60012" style="background:#E60012" title="大红"></button>
-        <button class="sw" data-accent="#C8102E" style="background:#C8102E" title="深红"></button>
-        <button class="sw" data-accent="#1F4E79" style="background:#1F4E79" title="藏青"></button>
-        <button class="sw" data-accent="#1B6B4A" style="background:#1B6B4A" title="墨绿"></button>
-        <button class="sw" data-accent="#1A1A1A" style="background:#1A1A1A" title="纯黑"></button>
-        <span class="sw-label" id="accentName">大红</span>
-      </div>
+  /* 正文结尾默认文案：整改期限按发文时间顺延 7 天 */
+  function tailDefaultText(){
+    var base = (state && state.date) ? state.date : todayStr();
+    return '本通知自签发之日起执行，请于' + cnText(addDays(base, 7))
+         + '前完成整改并书面回复；逾期未整改的按合同约定处理。';
+  }
 
-      <label class="switch-row" style="margin-top:12px;">
-        <span>整页加外框（范围线）</span>
-        <input type="checkbox" id="fFrame">
-      </label>
-      <p class="hint">标题与正文固定黑色，仅线条变色</p>
-    </div>
+  function todayStr(){
+    var d = new Date(), p2 = function(n){ return (n<10?'0':'') + n; };
+    return d.getFullYear() + '-' + p2(d.getMonth()+1) + '-' + p2(d.getDate());
+  }
+  var BLANK_DATE = '\u3000\u3000\u3000\u3000年\u3000\u3000\u3000\u3000月\u3000\u3000\u3000\u3000日';  /* 空白日期：留足手写位 */
+  var BLANK_DATE_SIG = '\u3000\u3000\u3000年\u3000\u3000\u3000月\u3000\u3000\u3000日';  /* 签署栏空白日期 */
+  var SIG_DATE   = '\u2002年\u2002月\u2002日';   /* 签署栏日期：半角空白，宽度更小 */
 
-    <p class="hint foot-hint">内容自动存在本机浏览器，下次打开可接着改</p>
-  </section>
+  /* ---------- 渲染 ---------- */
+  /* 一般 / 严重 合并在一格内并排 */
+  function lvWrapHtml(){
+    return '<span class="lv-wrap">'
+         +   '<span class="lv-item">一般' + levelCell('一般') + '</span>'
+         +   '<span class="lv-item">严重' + levelCell('严重') + '</span>'
+         + '</span>';
+  }
 
-  <!-- ===== 预览 ===== -->
-  <section class="stage" id="stage">
-    <div class="fit" id="fit">
-      <div id="pages">
-        <div class="pg-group" id="pgNotice"></div>
-        <div class="pg-group" id="pgAtt"></div>
-      </div>
-    </div>
-  </section>
-</main>
+  function levelCell(name){
+    var on = state.level === name;
+    return '<span class="box' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>';
+  }
 
-<input type="file" id="fileLogo" accept="image/*" hidden>
-<input type="file" id="fileAtt" accept="image/*" multiple hidden>
+  /* 正文内的明细表 */
+  /* 单元格内换行 → <br>（多行文字） */
+  function nlbr(s){
+    return esc(s).replace(/\r\n?/g, '\n').replace(/\n/g, '<br>');
+  }
 
-<div class="toast" id="toast"></div>
+  /* 面板：明细表行编辑器 */
+  function renderRowEditor(){
+    var box = $('tblRows'), rows = state.rows || (state.rows = []);
+    if(!box) return;
+    box.innerHTML = rows.length
+      ? rows.map(function(r, i){
+          return `<div class="tbl-row"><div class="idx">${i + 1}</div>`
+               + `<input type="text" data-i="${i}" data-k="a" placeholder="检查项目" value="${esc(r.a || '')}">`
+               + `<textarea rows="1" data-i="${i}" data-k="b" placeholder="内容 / 要求，可多行">${esc(r.b || '')}</textarea>`
+               + `<button class="del" data-del="${i}" title="删除该行">×</button></div>`;
+        }).join('')
+      : '<div class="hint">勾选"附明细表"后可逐行添加；序号自动生成。</div>';
+    autoGrowTblRows();
+    var th = $('tblHead');
+    if(th) th.classList.toggle('is-empty', !state.rows.length);
+    var ed = $('tblEditor');
+    if(ed){
+      ed.style.opacity = state.tableOn ? 1 : .5;
+      ed.style.pointerEvents = state.tableOn ? 'auto' : 'none';
+    }
+  }
 
-<script src="app.js"></script>
-</body>
-</html>
+  /* 多行文本域随内容自动增高 */
+  function autoGrowTblRows(){
+    var list = document.querySelectorAll('#tblRows textarea');
+    for(var i=0;i<list.length;i++){
+      var t = list[i];
+      t.style.height = 'auto';
+      t.style.height = Math.max(31, t.scrollHeight) + 'px';
+    }
+  }
+
+  /* ---------- 附件页 ---------- */
+  function attPagesHtml(){
+    var s = state;
+    if(s.attOn === false || !(s.attImgs || []).length) return '';   /* 跟随“附件”开关 */
+    var per = perPageNorm(s.perPage);
+    var cls = per === 1 ? 'g1' : (per === 8 ? 'g8' : 'g2');
+    var head = esc(String(s.title || '').trim() || '工程管理通知单')
+             + (String(s.code || '').trim() ? ' ' + esc(String(s.code).trim()) : '');
+    var out = '';
+    for(var i=0; i<s.attImgs.length; i+=per){
+      var cells = s.attImgs.slice(i, i + per).map(function(it, k){
+        var cap = String(it.cap || '').trim();
+        return `<div class="att-cell"><div class="att-photo"><img src="${esc(it.src)}" alt="" data-att-img decoding="async">`
+             + `<div class="att-cap">图${i + k + 1}${cap ? '：' + esc(cap) : ''}</div></div></div>`;
+      }).join('');
+      out += `<article class="page page-att" style="--c:${LINE}"><div class="att-head">`
+           + `<span class="att-t">附　件</span><span class="att-n">${head}</span></div>`
+           + `<div class="att-grid ${cls}">${cells}</div><div class="att-rule"></div></article>`;
+    }
+    return out;
+  }
+
+  /* 附件页的“内容指纹”：图源、说明、每页张数、标题、编号，任一变化就要重建 */
+  var _attPageKey = null;
+  function attPageKey(){
+    if(state.attOn === false) return '';
+    var imgs = state.attImgs || [];
+    if(!imgs.length) return '';
+    return [state.perPage, state.title || '', state.code || ''].join('#') + '|'
+         + imgs.map(function(o){ return (o.cap || '') + '~' + String(o.src || '').slice(-24); }).join(';');
+  }
+
+  /* 附件页排版：行高按图片原始长宽比算，让照片尽量放大且不裁切、不留大空白 */
+  function layoutAtt(){
+    if(!pageEl || !stageEl.clientWidth) return;
+    var grids = pagesEl.querySelectorAll('.page-att .att-grid');
+    var jobs = [];                                   /* 先量后写，避免一格一重排 */
+    for(var g=0;g<grids.length;g++){
+      var grid = grids[g], cells = grid.children;
+      var cols = grid.classList.contains('g8') ? 2 : 1;
+      var gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+      var W = grid.clientWidth, H = grid.clientHeight;
+      if(!W || !H) continue;
+      var colW = (W - (cols - 1) * gap) / cols;
+      if(grid.classList.contains('g1')){
+        /* 每页一张：按原比例铺满整版宽、靠上 */
+        var im = cells[0] ? cells[0].querySelector('img') : null;
+        var h = (im && im.naturalWidth) ? colW * im.naturalHeight / im.naturalWidth : colW * 0.75;
+        var k1 = h > H ? Math.max(0.05, H / h) : 1;
+        jobs.push([grid, (h * k1).toFixed(1) + 'px', k1 < 1 ? (colW * k1).toFixed(1) + 'px' : '']);
+      }else{
+        /* 每页 2 / 8 张：格位固定不变，最后一张不足也占同样大小的格子 */
+        var rows = cols === 2 ? 4 : 2;
+        var rh = Math.max(20, (H - (rows - 1) * gap) / rows);
+        var out = [];
+        for(var r2=0;r2<rows;r2++) out.push(rh.toFixed(1) + 'px');
+        jobs.push([grid, out.join(' '), '']);
+      }
+    }
+    for(var j=0;j<jobs.length;j++){
+      jobs[j][0].style.gridTemplateRows = jobs[j][1];
+      jobs[j][0].style.gridTemplateColumns = jobs[j][2];
+    }
+  }
+
+  /* 图注贴到图片实际显示的左上角（contain 留白时也贴准） */
+  function placeCaps(){
+    if(!pageEl || !stageEl.clientWidth) return;   /* 预览不可见时不量尺寸 */
+    layoutAtt();
+    var boxes = pagesEl.querySelectorAll('.page-att .att-photo');
+    for(var i=0;i<boxes.length;i++){
+      var b = boxes[i], img = b.querySelector('img'), cap = b.querySelector('.att-cap');
+      if(!img || !cap) continue;
+      var bw = b.clientWidth, bh = b.clientHeight;
+      if(!img.naturalWidth || !bw || !bh){ cap.style.left='0px'; cap.style.top='0px'; continue; }
+      var k = Math.min(bw / img.naturalWidth, bh / img.naturalHeight);
+      var w = img.naturalWidth * k, h = img.naturalHeight * k;
+      cap.style.left = Math.max(0, Math.round((bw - w) / 2)) + 'px';
+      cap.style.top  = Math.max(0, Math.round((bh - h) / 2)) + 'px';
+      cap.style.maxWidth = Math.max(48, Math.round(w) - 2) + 'px';
+    }
+  }
+
+  /* ---------- 渲染（正文超一页自动续页） ---------- */
+  var COLGROUP = '<colgroup>'
+               + '<col style="width:17.3%"><col style="width:33.5%"><col style="width:14.3%">'
+               + '<col style="width:12.5%"><col style="width:22.4%">'
+               + '</colgroup>';
+
+  var MULTI = false;      /* 是否已自动续页 */
+
+  /* 首页表头（Logo / 公司名 / 标题 / 编号 / 问题等级 / 主送 / 发文 / 签发人） */
+  /* ========== 3. 表格与正文 HTML ========== */
+  function headRowsHtml(){
+    var s = state;
+    var rows = '';
+    var orgTxt = String(s.org || '').trim();
+    var logoCell = '';
+    if(s.logoOn && s.logo){
+      logoCell = '<td class="hd-logo" rowspan="3">'
+               + '<div class="lg-box"><img src="' + esc(s.logo) + '" alt="Logo" data-logo></div></td>';
+    }
+    /* 第一行：公司名（左上角 Logo 跨后续三行） */
+    rows += '<tr>' + (logoCell || '')
+         +  (orgTxt
+              ? '<td class="hd-org" colspan="' + (logoCell ? 4 : 5) + '">' + esc(orgTxt) + '</td>'
+              : '<td colspan="' + (logoCell ? 4 : 5) + '">&nbsp;</td>')
+         +  '</tr>';
+    /* 第二、三行：标题（跨两行） + 表格编号 + 问题等级 */
+    var codeVal = esc(String(s.code || '').trim());
+    var titleTxt = esc(s.title || '工程管理通知单');
+    var span = logoCell ? '' : ' colspan="2"';
+    rows += '<tr>'
+         +  '<td class="ttl" colspan="2" rowspan="2">' + titleTxt + '</td>'
+         +  '<td class="k">表格编号</td><td class="v code"' + span + '>' + codeVal + '</td>'
+         +  '</tr>'
+         +  '<tr><td class="k lvrow">问题等级</td><td class="lvl lvrow"' + span + '>' + lvWrapHtml() + '</td></tr>';
+    /* 收发信息 */
+    rows += '<tr><td class="k">主送单位</td><td class="v" colspan="4">' + esc(s.to) + '</td></tr>';
+    rows += '<tr><td class="k">发文单位</td><td class="v" colspan="4">' + esc(s.from) + '</td></tr>';
+    rows += '<tr><td class="k">签发人</td><td class="v">' + esc(s.signer) + '</td>'
+         +  '<td class="k">发文时间</td><td class="v date" colspan="2">'
+         +  esc(cnDate(s.date) || BLANK_DATE) + '</td></tr>';
+    return rows;
+  }
+
+  /* 续页表头：一条通栏，写明标题（续）与编号 */
+  function contHeadHtml(){
+    var code = String(state.code || '').trim();
+    return `<tr><td class="hd-cont" colspan="5"><span class="hd-cont-t">${esc(state.title || '工程管理通知单')}（续）</span>`
+         + `<span class="hd-cont-n">${code ? '编号：' + esc(code) : ''}</span></td></tr>`;
+  }
+
+  /* 签署行单元格（没有显示的栏则返回空串） */
+  function sigCellsHtml(){
+    var s = state;
+    var date = esc(s.signDate ? (cnDate(s.date) || SIG_DATE) : BLANK_DATE_SIG);
+    function cell(label, val, span){
+      var name = String(val || '').trim();
+      return `<td class="sig-cell" colspan="${span}"><div class="sig-inner"><div class="sig-name">${label}：`
+           + `${name ? '<b>' + esc(name) + '</b>' : ''}</div><div class="sig-date">${date}</div></div></td>`;
+    }
+    var cells = [];
+    if(s.ownerOn) cells.push(cell('工程负责人', s.owner, s.recvOn ? 2 : 5));   /* 两栏并存 2+3，单栏通栏 */
+    if(s.recvOn)  cells.push(cell('签收人', s.recv, s.ownerOn ? 3 : 5));
+    return cells.join('');
+  }
+
+  /* 一次 getComputedStyle 读取盒模型度量：分页/撑满热路径里被反复调用，合并读取以减少样式计算。
+     数值与原来的各独立读取完全一致。 */
+  function boxM(el){
+    var cs = getComputedStyle(el);
+    return { pt:parseFloat(cs.paddingTop) || 0, pb:parseFloat(cs.paddingBottom) || 0,
+             bt:parseFloat(cs.borderTopWidth) || 0, bb:parseFloat(cs.borderBottomWidth) || 0 };
+  }
+  function borderPx(el){ var m = boxM(el); return m.bt + m.bb; }
+
+  /* 量出签署行高度，每页都要给它留位置 */
+  var _sigCache = { html:null, h:0 };
+  function sigRowHeight(cells){
+    if(!cells) return 0;
+    if(_sigCache.html === cells) return _sigCache.h;   /* 同一份签署 HTML 只量一次 */
+    var host = document.createElement('div');
+    host.style.cssText = 'position:absolute;left:-12000px;top:0;visibility:hidden;';
+    host.innerHTML = '<table class="form" style="--c:' + LINE + '"><tbody>'
+                   + '<tr class="sig-row">' + cells + '</tr></tbody></table>';
+    document.body.appendChild(host);
+    var tr = host.querySelector('tr');
+    var h = tr ? tr.getBoundingClientRect().height : 0;
+    document.body.removeChild(host);
+    _sigCache = { html:cells, h:Math.ceil(h) };
+    return _sigCache.h;
+  }
+
+  /* 正文拆成可独立换页的块：段落 / 明细表 / 附件说明 */
+  function buildBlocks(){
+    var s = state, out = [];
+    var attn = String(s.attn || '').trim();
+    if(attn){
+      out.push({ html:'<div class="attn">致：' + esc(attn) + '</div>' });
+      out.push({ html:'<p class="gap05"></p>' });
+    }
+    var arr = lines(s.body);
+    for(var i=0;i<arr.length;i++){
+      out.push({ html: arr[i] === '/' ? '<p class="gap"></p>' : '<p>' + esc(arr[i]) + '</p>' });
+    }
+    var rows2 = s.rows || [];
+    if(s.tableOn !== false && rows2.length){
+      var trs = [];
+      for(var r=0;r<rows2.length;r++){
+        trs.push('<td class="idx">' + (r+1) + '</td><td class="item">' + nlbr(rows2[r].a || '') + '</td>'
+               + '<td class="req">' + nlbr(rows2[r].b || '') + '</td>');
+      }
+      out.push({ table: trs, head: '<tr><th class="idx">序号</th><th>检查项目</th><th>内容 / 要求</th></tr>' });
+    }
+    if(s.tailOn !== false && String(s.tailText || '').trim()){
+      var tl = lines(s.tailText);
+      for(var t=0;t<tl.length;t++) out.push({ html:'<p>' + esc(tl[t]) + '</p>' });
+    }
+    var notes = lines(s.attText);
+    if(s.attOn !== false && notes.length){
+      var noteHtml = '附件：' + esc(notes[0]);
+      for(var n=1;n<notes.length;n++) noteHtml += '<br>' + esc(notes[n]);
+      out.push({ html:'<p class="gap"></p>' });
+      out.push({ html:'<p class="att-note">' + noteHtml + '</p>' });
+    }
+    return out;
+  }
+
+  /* 预览尚未生成时补一次（首屏延迟渲染、以及打印前都要用到） */
+  function ensureRendered(){
+    if(!pagesEl.children.length) render();
+  }
+
+  /* ========== 4. 渲染与分页 ========== */
+  function render(){
+    var st = stageEl ? stageEl.scrollTop : 0;
+    var sp = panelEl ? panelEl.scrollTop : 0;
+    var wy = window.pageYOffset || 0;
+    renderBase();
+    if(stageEl) stageEl.scrollTop = st;
+    if(panelEl) panelEl.scrollTop = sp;
+    if(Math.abs((window.pageYOffset || 0) - wy) > 2) window.scrollTo(window.pageXOffset || 0, wy);
+  }
+
+  function renderBase(){
+    var s = state;
+    _stale = !stageEl.clientWidth;          /* 隐藏状态下分页不可信，切回预览时重排 */
+
+    /* 附件页图片是 dataURL，重建要重新解码：附件没变就把原节点摘下来接回去 */
+    var attKey = attPageKey();
+    var keptAtt = attKey === _attPageKey ? [].slice.call(pagesEl.querySelectorAll('.page-att')) : [];
+    keptAtt.forEach(function(n){ pagesEl.removeChild(n); });
+    pagesEl.textContent = '';
+
+    var sigHtml = sigCellsHtml();
+    var sigH = sigHtml ? sigRowHeight(sigHtml) : 0;
+    var pages = [], cur = null;
+
+    /* 新建一张纸：表头 + 正文格，并按剩余高度算出正文格可用高度 */
+    function newPage(first){
+      var art = document.createElement('article');
+      art.className = 'page';
+      if(first) art.id = 'page';
+      art.style.setProperty('--frame-c', LINE);
+      art.style.setProperty('--c', LINE);
+      art.innerHTML = `<table class="form"${first ? ' id="formTable"' : ''}>${COLGROUP}<tbody>`
+        + (first ? headRowsHtml() : contHeadHtml())
+        + `<tr><td class="body-cell" colspan="5"${first ? ' id="bodyCell"' : ''}></td></tr></tbody></table>`;
+      pagesEl.appendChild(art);
+      var table = art.querySelector('table'), body = art.querySelector('.body-cell'), sum = 0;
+      [].forEach.call(table.rows, function(row){ if(!row.contains(body)) sum += row.offsetHeight; });
+      var ma = boxM(art), mtb = boxM(table);
+      var pg = { art:art, table:table, body:body,
+                 cap: Math.max(60, A4_H - ma.pt - ma.pb - sum - mtb.bt - mtb.bb - PRINT_SLACK) };
+      pages.push(pg);
+      return pg;
+    }
+
+    cur = newPage(true);
+    function fits(reserve){ return cur.body.scrollHeight <= cur.cap - (reserve ? sigH : 0); }
+
+    var blocks = buildBlocks();
+    if(!blocks.length) cur.body.innerHTML = '<p class="empty">（在左侧填写正文内容，此处实时生成）</p>';
+    blocks.forEach(function(b, bi){
+      var isLast = bi === blocks.length - 1;
+      if(b.table){ addTable(b, isLast); return; }
+      var box = document.createElement('div');
+      box.innerHTML = b.html;
+      placeParagraphNode(box.firstElementChild, isLast ? sigH : 0);
+    });
+
+    /* 明细表逐行放；放不下就翻页，并在新页重复表头 */
+    function addTable(b, isLast){
+      var tbody = null;
+      function mkBody(){
+        var t = document.createElement('table');
+        t.className = 'detail';
+        t.innerHTML = '<thead>' + b.head + '</thead><tbody></tbody>';
+        cur.body.appendChild(t);
+        return t.querySelector('tbody');
+      }
+      for(var i=0;i<b.table.length;i++){
+        if(!tbody) tbody = mkBody();
+        if(!tbody.children.length && !fits(isLast)){   /* 只剩表头都放不下：整表挪到下一页 */
+          tbody.parentNode.remove();
+          cur = newPage(false);
+          tbody = mkBody();
+        }
+        var tr = document.createElement('tr');
+        tr.innerHTML = b.table[i];
+        tbody.appendChild(tr);
+        if(fits(isLast)) continue;
+
+        if(tbody.children.length === 1){
+          /* 单行比整页还高：留在本页，交给 fitPages 缩字，绝不丢内容 */
+          continue;
+        }
+        tbody.removeChild(tr);                    /* 常规情况：换页重放这一行，新页重复表头 */
+        cur = newPage(false);
+        tbody = mkBody();
+        tbody.appendChild(tr);
+      }
+    }
+
+    /* 段落放不下时按行拆到下一页，尽量不留大片空白 */
+    function placeParagraphNode(node, reserve){
+      var text = String(node.textContent || ''), cls = node.className;
+      var canSplit = node.tagName === 'P' && !node.children.length && !/gap/.test(cls) && text.length >= 24;
+      cur.body.appendChild(node);
+      if(cur.body.scrollHeight <= cur.cap - reserve) return;
+      if(canSplit){
+        var cut = chooseCut(text, cls, reserve, node);
+        if(cut){ node.textContent = text.slice(0, cut.head); return carryOver(cut.tail, cls, reserve); }
+      }
+      cur.body.removeChild(node);
+      cur = newPage(false);
+      cur.body.appendChild(node);
+      if(canSplit && cur.body.scrollHeight > cur.cap - reserve){    /* 单段比整页还高：强制按行拆 */
+        var cut2 = chooseCut(text, cls, reserve, node);
+        if(cut2){ node.textContent = text.slice(0, cut2.head); return carryOver(cut2.tail, cls, reserve); }
+      }
+    }
+
+    function carryOver(text, cls, reserve){
+      cur = newPage(false);
+      var p2 = document.createElement('p');
+      if(cls) p2.className = cls;
+      p2.textContent = text;
+      placeParagraphNode(p2, reserve);
+    }
+
+    /* 二分找本页还能放多少字；页尾只剩一行、页首只剩一行都不拆
+       srcNode：正在拆分的原段落。测量时先把它隐藏，否则 scrollHeight 里含整段高度，
+       二分永远判"放不下"，长段落会被整体挤到下一页甚至超出后被裁掉 */
+    function chooseCut(text, cls, reserve, srcNode){
+      var hidden = !!(srcNode && srcNode.style);
+      if(hidden) srcNode.style.display = 'none';
+      var probe = document.createElement('p');
+      if(cls) probe.className = cls;
+      probe.style.visibility = 'hidden';
+      cur.body.appendChild(probe);
+      var lineH = parseFloat(getComputedStyle(probe).lineHeight) || 20;
+      var limit = cur.cap - reserve, lo = 0, hi = text.length, best = 0;
+      while(lo <= hi){
+        var mid = (lo + hi) >> 1;
+        probe.textContent = text.slice(0, mid);
+        if(cur.body.scrollHeight <= limit){ best = mid; lo = mid + 1; } else hi = mid - 1;
+      }
+      probe.textContent = text.slice(0, best);
+      var headLines = Math.round(probe.offsetHeight / lineH);
+      probe.textContent = text.slice(best);
+      var tailLines = Math.round(probe.offsetHeight / lineH);
+      cur.body.removeChild(probe);
+      if(best <= 0 || best >= text.length || headLines < 2 || tailLines < 1){
+        if(hidden) srcNode.style.display = '';
+        return null;
+      }
+
+      var cut = best;                            /* 断点往回收，优先落在标点后 */
+      for(var k=0; k<14 && cut>0; k++){
+        if('。，、；：！？,.;:!? '.indexOf(text.charAt(cut - 1)) >= 0) break;
+        cut--;
+      }
+      if(cut <= 0 || cut >= text.length) cut = best;
+      probe.textContent = text.slice(0, cut);
+      cur.body.appendChild(probe);
+      var ok = Math.round(probe.offsetHeight / lineH) >= 2 && cur.body.scrollHeight <= limit;
+      cur.body.removeChild(probe);
+      if(!ok) cut = best;
+      if(hidden) srcNode.style.display = '';
+      return { head:cut, tail:text.slice(cut) };
+    }
+
+    /* 清掉中途换页留下的空白纸（首页不放） */
+    for(var pi=pages.length-1; pi>0; pi--){
+      if(!pages[pi].body.children.length){ pages[pi].art.remove(); pages.splice(pi,1); }
+    }
+
+    /* 签署行只落在最后一页 */
+    if(sigHtml){
+      var tr2 = document.createElement('tr');
+      tr2.className = 'sig-row';
+      tr2.innerHTML = sigHtml;
+      pages[pages.length-1].table.tBodies[0].appendChild(tr2);
+    }
+    pages.forEach(function(pg, i){
+      var room = pg.cap - (sigHtml && i === pages.length - 1 ? sigH : 0);   /* 末页给签署行让高 */
+      if(pg.body.scrollHeight <= room + 0.5) pg.body.style.height = Math.max(1, Math.floor(room)) + 'px';
+    });
+    MULTI = pages.length > 1;
+
+    /* 附件页：内容不变就接回原节点，变了才重建 */
+    if(keptAtt.length) keptAtt.forEach(function(n){ pagesEl.appendChild(n); });
+    else pagesEl.insertAdjacentHTML('beforeend', attPagesHtml());
+    _attPageKey = attKey;
+
+    /* 页码统一编号 */
+    var all = pagesEl.querySelectorAll('.page'), total = all.length;
+    [].forEach.call(all, function(pg, i){
+      var foot = pg.querySelector('.pg-foot');
+      if(!foot){ foot = document.createElement('div'); foot.className = 'pg-foot'; pg.appendChild(foot); }
+      foot.textContent = '第 ' + (i + 1) + ' 页 / 共 ' + total + ' 页';
+    });
+    pagesEl.classList.toggle('one-page', !MULTI);
+
+    pageEl = document.getElementById('page') || (pages[0] && pages[0].art);
+    var logo = pageEl.querySelector('img[data-logo]');
+    if(logo){
+      logo.onerror = function(){ logo.style.display = 'none'; };
+      if(!logo.complete) logo.onload = function(){ render(); };   /* Logo 载入会改表头高度，重排一次 */
+    }
+    syncThumb();
+
+    /* 附件图注：图片尺寸变化后重新贴角 */
+    var capImgs = pagesEl.querySelectorAll('.page-att .att-photo img');
+    /* 附件页可能被复用：用覆盖式 onload，避免同一节点被反复 addEventListener 累积多个回调 */
+    [].forEach.call(capImgs, function(im){ if(!im.complete) im.onload = placeCaps; });
+    placeCaps();
+    fitPages();          /* 先保证内容不出框 */
+    fitSheet();          /* 再把正文格撑到版心底边 */
+    checkOverflow();
+  }
+
+  function syncThumb(){
+    if(state.logo){
+      logoImg.src = state.logo;
+      logoImg.style.display = '';
+      var ph = thumbLogo.querySelector('.ph');
+      if(ph) ph.remove();
+    }else{
+      logoImg.removeAttribute('src');
+      logoImg.style.display = 'none';
+      if(!thumbLogo.querySelector('.ph')){
+        var s = document.createElement('span');
+        s.className = 'ph'; s.textContent = '未选择';
+        thumbLogo.appendChild(s);
+      }
+    }
+  }
+
+  /* 防溢出：不同机型字宽不同，换行变多会把表格顶出版心；这里按需缩字，保证不出框 */
+  function fitPages(){
+    if(!stageEl.clientWidth) return;                 /* 隐藏时量不到，交给显示后的重排 */
+    var arts = pagesEl.querySelectorAll('.page');
+    for(var i=0;i<arts.length;i++){
+      var art = arts[i], table = art.querySelector('table.form');
+      if(!table) continue;
+      var cells = table.querySelectorAll('td'), j;
+      for(j=0;j<cells.length;j++){                   /* 单行单元格放不下就缩自己的字号 */
+        var c = cells[j], cc = getComputedStyle(c);
+        if(cc.whiteSpace !== 'nowrap') continue;
+        var fs = parseFloat(cc.fontSize) || 16.5, n = 0;
+        while(c.scrollWidth > c.clientWidth + 1 && fs > 11 && n++ < 14){ fs -= 0.5; c.style.fontSize = fs + 'px'; }
+      }
+      /* 版心可用高度按纸张固定值算：纸面会随内容变高，用实测高度会漏判 */
+      var ma = boxM(art);
+      var avail = A4_H - ma.pt - ma.pb;
+      if(table.offsetHeight <= avail + 1) continue;
+      var k = 17;                                    /* 正文与明细表逐级缩字，直到回到版心内 */
+      while(table.offsetHeight > avail + 1 && k > 14.5){
+        k -= 0.5;
+        art.style.setProperty('--body-fs', k + 'px');
+      }
+      var over = table.offsetHeight - avail;
+      if(over > 0 && avail / table.offsetHeight > 0.86){   /* 小幅超出：整表等比收一点，确保不出框 */
+        var z = avail / table.offsetHeight;
+        table.style.transformOrigin = 'top left';
+        table.style.transform = 'scale(' + z.toFixed(4) + ')';
+      }
+    }
+  }
+
+  /* 撑满整页：表格总高 = 正文格 + 其它行，反推正文格高度即可贴齐版心底边 */
+  var _fitPending = false;
+
+  /* ========== 5. 撑满整页与缩放 ========== */
+  function fitSheet(){
+    applyFit();
+    if(_fitPending) return;
+    _fitPending = true;
+    requestAnimationFrame(function(){      /* 下一帧布局稳定后再校正一次 */
+      _fitPending = false;
+      applyFit();
+      fitPage();
+    });
+  }
+
+  var _needFit = false;          /* 预览被隐藏时量不到高度，切回预览再补一次 */
+  var _stale = false;            /* 上一次渲染是在隐藏状态下做的，分页不可信，需要重排 */
+
+  /* 每页正文格都撑到版心底边：先只读尺寸，再统一写高度，避免边读边写 */
+  function applyFit(){
+    if(!stageEl.clientWidth){ _needFit = true; return; }
+    var arts = pagesEl.querySelectorAll('.page');
+    var jobs = [];                           /* 第一轮只读尺寸：避免"读-写-读"反复触发布局 */
+    for(var ai=0; ai<arts.length; ai++){
+      var art = arts[ai];
+      var t = art.querySelector('table.form');
+      var bodyCell = art.querySelector('.body-cell');
+      if(!t || !bodyCell) continue;          /* 附件页没有表格 */
+
+      bodyCell.style.height = '';
+      var nat = bodyCell.offsetHeight;
+      if(!nat) continue;
+
+      var sum = 0;
+      for(var k=0;k<t.rows.length;k++){
+        if(t.rows[k].contains(bodyCell)) continue;
+        sum += t.rows[k].offsetHeight;
+      }
+      var border = borderPx(t), ma = boxM(art);
+      var target = A4_H - ma.pt - ma.pb - sum - border;
+      if(target < nat) continue;             /* 本页内容已满，保持自然高度 */
+      jobs.push([bodyCell, Math.max(1, Math.floor(target) - PRINT_SLACK)]);
+    }
+    for(var j=0; j<jobs.length; j++) jobs[j][0].style.height = jobs[j][1] + 'px';   /* 留 PRINT_SLACK 余量，防末行被挤走 */
+    _needFit = false;
+  }
+
+  /* 进入预览 / 尺寸变化后重排：补撑满 + 重算缩放 */
+  function relayout(){
+    if(!pagesEl.children.length) return;
+    if(stageEl.clientWidth){ fitPages(); applyFit(); }
+    scheduleFit();
+  }
+
+  var PRINT_SLACK = 16;          /* 打印安全余量(px)：纸张高 297mm 换算略小于整页，留 8px 兜住不同系统字体的度量差异，防止末行/签署行被挤到第二张纸 */
+  var A4_H = 297 * 96 / 25.4;   /* 297mm 换算成 CSS px */
+  var A4_W = 210 * 96 / 25.4;   /* 210mm */
+
+  /* ---------- 缩放适配 ---------- */
+  var _fitRAF = 0;
+  function scheduleFit(){ if(!_fitRAF) _fitRAF = requestAnimationFrame(fitPage); }
+  function fitPage(){
+    _fitRAF = 0;
+    var stageW = stageEl.clientWidth;
+    if(!stageW) return;                 /* 手机端切到"填写"时预览被隐藏，跳过缩放 */
+    if(_needFit) applyFit();            /* 之前预览被隐藏没量到高度，这里补撑满 */
+    var avail = stageW - (window.innerWidth <= 980 ? 20 : 60);
+    var pw = A4_W;                      /* 纸张宽度固定 210mm，不随容器被挤压 */
+    var ph = pagesEl.offsetHeight;
+    if(!pw) return;
+    /* 电脑上按 100% 原始比例显示；只有手机窄屏放不下时才等比缩小到刚好铺满 */
+    var k = window.innerWidth <= 980 ? Math.min(avail / pw, 1) : 1;
+    var zoomed = Math.abs(k - 1) > 0.004;
+    if(zoomed){
+      /* 内容按原始 210mm 布局，整块等比缩放；外层盒子取缩放后的尺寸，居中才不会跑偏 */
+      pagesEl.style.width = Math.round(pw) + 'px';
+      pagesEl.style.transformOrigin = 'top left';
+      pagesEl.style.transform = 'scale(' + k.toFixed(4) + ')';
+      fitEl.style.width = Math.floor(pw * k) + 'px';
+      fitEl.style.height = Math.floor(ph * k) + 'px';
+    }else{
+      pagesEl.style.width = '';
+      pagesEl.style.transform = 'none';
+      pagesEl.style.transformOrigin = '';
+      fitEl.style.width = '';
+      fitEl.style.height = '';
+    }
+    fitScaleEl.style.height = '';
+    checkOverflow();
+  }
+
+  /* 内容超过一页时给出提示 */
+  function checkOverflow(){
+    var tip = $('pgTip');                      /* 静态节点，走 $() 缓存避免重复查询 */
+    if(!tip) return;
+    if(MULTI){ tip.classList.remove('on'); return; }
+    var t = document.getElementById('formTable');   /* 每次 render 都会重建，不能用 $() 缓存 */
+    if(!t || !pageEl) return;                 /* 预览尚未生成 */
+    var mp = boxM(pageEl);
+    var over = t.offsetHeight - (A4_H - mp.pt - mp.pb);
+    tip.classList.toggle('on', over > 2);
+  }
+
+  /* ---------- 渲染调度：连续输入合并成一次 ---------- */
+  var rafPending = false;
+  function scheduleRender(){
+    if(rafPending) return;
+    rafPending = true;
+    /* 合并连续输入：手机上逐字重建整页会明显卡顿，60ms 内的多次改动只渲染一次 */
+    setTimeout(function(){ rafPending = false; requestAnimationFrame(render); }, 40);
+  }
+
+  /* ========== 6. 表单绑定 ========== */
+  /* 一次改动的收尾：重排预览 + 延迟存草稿 */
+  function commit(){ render(); saveLater(); }
+
+  function bindText(id, key){
+    var el = $(id);
+    el.value = state[key] == null ? '' : state[key];
+    el.addEventListener('input', function(){
+      if(el.value === state[key]) return;     /* 值没变不重排 */
+      state[key] = el.value;
+      scheduleRender(); saveLater();
+    });
+  }
+  function bindCheck(id, key, onChange){
+    var el = $(id);
+    el.checked = !!state[key];
+    el.addEventListener('change', function(){
+      state[key] = el.checked;
+      if(onChange) onChange();
+      commit();
+    });
+  }
+
+  bindText('fOrg','org');
+  (function(){
+    var el = $('fTitle');
+    el.value = state.title || '工程管理通知单';
+    el.addEventListener('change', function(){
+      state.title = el.value;
+      resyncCodePrefix();
+      commit();
+    });
+  })();
+  /* 编号 = 前缀(类型+日期) + 短横线 + 两位序号；前缀不可改，只能改序号 */
+  var CODE_RE = /^(GC|AQ|CF)(\d{8})-?(\d{1,3})$/;   /* 兼容旧草稿的三位序号 */
+  function parseCode(v){
+    var m = CODE_RE.exec(String(v || '').trim());
+    return m ? { pref:m[1] + m[2], seq:pad2(m[3]) } : null;
+  }
+  function codeParts(){
+    var p = parseCode(state.code);
+    if(p) return p;
+    var code = String(state.code || '').trim();       /* 兼容旧草稿/异常值 */
+    var q = code.match(/(\d{1,3})$/);
+    return { pref:code.replace(/-\d+$/, '') || (titlePrefix() + todayStr().replace(/-/g,'')),
+             seq:pad2(q ? q[1] : '01') };
+  }
+  function pad2(v){
+    var n = parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10) || 0;
+    if(n > 99) n = 99;                       /* 序号只有两位，超出按 99 记 */
+    return ('0' + n).slice(-2);
+  }
+  /* 把 state.code 回写到界面：前缀只读、序号最多 2 位数字 */
+  function syncCodeField(force){
+    var p = codeParts();
+    state.code = p.pref + '-' + pad2(p.seq);
+    $('codePrefix').textContent = p.pref + '-';
+    var el = $('fCode');
+    if(force || document.activeElement !== el) el.value = pad2(p.seq);
+  }
+  (function(){
+    var el = $('fCode');
+    el.addEventListener('input', function(){
+      var d = el.value.replace(/\D/g, '').slice(0, 2);
+      if(el.value !== d) el.value = d;
+      if(!d) return;                                   /* 全删空时先不动，失焦再补回 */
+      var p = codeParts();
+      state.code = p.pref + '-' + pad2(d);
+      _seqTouched = true;                /* 手改过的号，新建时从它往后递增（可大可小） */
+      scheduleRender(); saveLater();
+    });
+    el.addEventListener('blur', function(){
+      syncCodeField();
+      syncSeqFromCode();          /* 手改过的序号记进流水，新建时从这里往后递增 */
+      saveLater();
+    });
+  })();
+
+  /* 手改过的序号直接写进流水（改小也生效），没改过的只取最大值，避免重号 */
+  var _seqTouched = false;
+  function syncSeqFromCode(){
+    var p = parseCode(state.code);
+    if(!p) return;
+    if(_seqTouched){ setSeq(p.pref, p.seq); _seqTouched = false; }
+    else bumpSeq(p.pref, p.seq);
+  }
+  $('fCode').addEventListener('change', syncSeqFromCode);
+  bindText('fTo','to');
+  bindText('fFrom','from');
+  bindText('fSigner','signer');
+  bindText('fAttn','attn');
+  bindText('fBody','body');
+  bindText('fOwner','owner');
+  bindText('fRecv','recv');
+
+  bindCheck('fOwnerOn','ownerOn');
+  bindCheck('fRecvOn','recvOn');
+  bindCheck('fSignDate','signDate');
+
+  bindText('fAttText','attText');
+  bindCheck('fTableOn','tableOn', function(){ renderRowEditor(); });
+  bindText('fTailText','tailText');
+  bindCheck('fTailOn','tailOn');
+  bindCheck('fAttOn','attOn');
+
+  $('fDate').value = state.date || '';
+  $('fDate').addEventListener('input', function(){
+    state.date = $('fDate').value;
+    var cp = codeParts();                             /* 编号里的日期段跟随发文时间，序号保留 */
+    var ds = state.date ? state.date.replace(/-/g, '') : '';
+    if(ds) state.code = cp.pref.slice(0, 2) + ds + '-' + cp.seq;
+    syncCodeField();
+    commit();
+  });
+
+  /* 问题等级：一般 / 严重 */
+  var radios = document.querySelectorAll('input[name="level"]');
+  function syncTitleSelect(){
+    var el = $('fTitle');
+    if(!el) return;
+    var v = state.title || '工程管理通知单';
+    var has = false;
+    for(var i=0;i<el.options.length;i++){ if(el.options[i].value === v){ has = true; break; } }
+    if(!has && v){
+      var o = document.createElement('option');
+      o.value = v; o.textContent = v;
+      el.appendChild(o);
+    }
+    el.value = v;
+  }
+
+  function syncRadios(){
+    for(var i=0;i<radios.length;i++){
+      radios[i].checked = (radios[i].value === state.level);
+    }
+  }
+  for(var i=0;i<radios.length;i++){
+    radios[i].addEventListener('change', function(){
+      state.level = this.value;
+      commit();
+    });
+  }
+
+
+  /* 页眉 Logo */
+  var fileLogo = $('fileLogo');
+  $('btnPickLogo').addEventListener('click', function(){ fileLogo.click(); });
+  $('btnClearLogo').addEventListener('click', function(){
+    state.logo = ''; state.logoOn = false; syncThumb(); commit();
+  });
+  fileLogo.addEventListener('change', function(){
+    var f = fileLogo.files && fileLogo.files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        /* 限宽 420px，压缩后存本机，避免草稿过大 */
+        var maxW = 420;
+        var k = Math.min(1, maxW / img.width);
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * k);
+        c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        try{ state.logo = c.toDataURL('image/png'); }
+        catch(e){ state.logo = reader.result; }
+        state.logoOn = true;
+        syncThumb(); commit(); toast('Logo 已更新');
+      };
+      img.src = reader.result;
+    };
+    reader.onerror = function(){ toast('Logo 读取失败，请换一张试试'); };
+    reader.readAsDataURL(f);
+    fileLogo.value = '';
+  });
+
+  /* ---------- 明细表行编辑 ---------- */
+  $('btnAddRow').addEventListener('click', function(){
+    if(!state.tableOn){ state.tableOn = true; $('fTableOn').checked = true; }
+    state.rows.push({ a:'', b:'' });
+    renderRowEditor();
+    var ins = document.querySelectorAll('#tblRows input');
+    if(ins.length) ins[ins.length-1].focus();
+    commit();
+  });
+  $('tblRows').addEventListener('input', function(e){
+    var t = e.target;
+    if((t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA') || t.dataset.i === undefined) return;
+    var i = parseInt(t.dataset.i, 10);
+    if(!state.rows[i]) return;
+    state.rows[i][t.dataset.k] = t.value;
+    if(t.tagName === 'TEXTAREA'){ t.style.height = 'auto'; t.style.height = Math.max(31, t.scrollHeight) + 'px'; }
+    scheduleRender(); saveLater();
+  });
+  $('tblRows').addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-del]');
+    if(!b) return;
+    var i = parseInt(b.getAttribute('data-del'), 10);
+    state.rows.splice(i, 1);
+    renderRowEditor(); commit(); toast('已删除该行');
+  });
+
+  /* ========== 7. 附件 ========== */
+  var fileAtt = $('fileAtt');
+
+  $('btnPickAtt').addEventListener('click', function(){ fileAtt.click(); });
+  $('btnClearAtt').addEventListener('click', function(){
+    if(!(state.attImgs || []).length) return;
+    state.attImgs = [];
+    renderAttList(); commit(); toast('附件图片已清空');
+  });
+
+  fileAtt.addEventListener('change', function(){
+    var files = [].slice.call(fileAtt.files || []);
+    if(!files.length) return;
+    var todo = files.length, done = 0, added = 0;
+    /* 统一的单张收尾：无论读取/压缩成功与否都推进 done，避免某张失败时永远卡在"正在生成" */
+    function finishOne(){
+      if(++done < todo) return;                        /* 还有未完成的，等下一次 */
+      /* 全部完成后：加了图片却还关着"附件"开关时自动打开，否则预览里看不到刚加的图 */
+      if(added && state.attOn === false){ state.attOn = true; $('fAttOn').checked = true; }
+      renderAttList(); commit();
+      toast(added ? ('已添加 ' + state.attImgs.length + ' 张附件') : '图片读取失败，请换一张试试');
+    }
+    files.forEach(function(f){
+      var reader = new FileReader();
+      reader.onload = function(){ compressTo(reader.result, 1200, 0.7, function(dataUrl){
+        if(dataUrl){ state.attImgs.push({ src:dataUrl, cap:'' }); added++; }   /* 说明默认留空，编号由图序自动显示 */
+        finishOne();
+      }); };
+      reader.onerror = finishOne;                      /* 读取失败也计入完成，防止卡死 */
+      reader.readAsDataURL(f);
+    });
+    fileAtt.value = '';
+  });
+
+  /* 等比压缩成 JPEG dataURL，控制草稿体积 */
+  function compressTo(src, maxSide, quality, cb){
+    var img = new Image();
+    img.onload = function(){
+      var k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      var out = null;
+      try{ out = c.toDataURL('image/jpeg', quality); }catch(e){ out = null; }
+      cb(out);
+    };
+    img.onerror = function(){ cb(null); };
+    img.src = src;
+  }
+
+  var _attSig = null;
+  /* 旧草稿里存的自动图注（图1、图2…）视为空说明 */
+  function isAutoCap(t){ return /^图\s*\d+$/.test(String(t || '').trim()); }
+
+  function renderAttList(){
+    var box = $('attList');
+    if(!box) return;
+    var imgs = state.attImgs || [];
+    $('attCount').textContent = '共 ' + imgs.length + ' 张';
+    var sig = imgs.map(function(o){ return String(o.src || '').length + ':' + String(o.src || '').slice(-28); }).join('|');
+    if(sig === _attSig) return;             /* 图片没变就不重建列表，图注输入不丢焦点 */
+    _attSig = sig;
+    if(!imgs.length){
+      box.innerHTML = '<div class="att-empty"><span class="ae-ico">🖼️</span>'
+                    + '<span class="ae-t">还没有附件图片</span>'
+                    + '<span class="ae-s">点上方「＋ 添加图片」，可一次选多张</span></div>';
+      $('btnClearAtt').disabled = true;
+      $('attCapHint').style.display = 'none';     /* 没有图片时不提示图注 */
+      return;
+    }
+    $('btnClearAtt').disabled = false;
+    $('attCapHint').style.display = '';
+    box.innerHTML = imgs.map(function(it, i){
+      return `<div class="att-item"><div class="att-thumb"><img src="${esc(it.src)}" alt=""></div>`
+           + `<div class="att-meta"><span class="cn">图${i + 1}</span>`
+           + `<input class="cap" type="text" enterkeyhint="done" data-cap="${i}" placeholder="说明，可留空" value="${esc(it.cap || '')}"></div>`
+           + `<button class="del" data-del="${i}" title="删除这张">×</button></div>`;
+    }).join('');
+  }
+
+  $('attList').addEventListener('input', function(e){
+    var t = e.target;
+    if(!t.dataset || t.dataset.cap === undefined) return;
+    var i = parseInt(t.dataset.cap, 10);
+    /* 图注逐字输入走合并调度，避免每个字符都触发一次全量重排；列表本身不重建，输入焦点不丢 */
+    if(state.attImgs[i]){ state.attImgs[i].cap = t.value; scheduleRender(); saveLater(); }
+  });
+  $('attList').addEventListener('click', function(e){
+    var t = e.target;
+    if(!t.dataset || t.dataset.del === undefined) return;
+    var i = parseInt(t.dataset.del, 10);
+    state.attImgs.splice(i, 1);   /* 图序自动重排，说明保持原样 */
+    _attSig = '';
+    renderAttList(); commit();
+  });
+
+  /* 每页张数 */
+  function perPageNorm(v){
+    var n = parseInt(v, 10) || 2;
+    return (n === 1 || n === 2 || n === 8) ? n : (n === 6 ? 8 : 2);   /* 旧的 6 张/页转成 8 张 */
+  }
+  state.perPage = perPageNorm(state.perPage);
+  $('fPerPage').value = String(state.perPage);
+  $('fPerPage').addEventListener('change', function(){
+    state.perPage = perPageNorm(this.value);
+    commit();
+  });
+
+  /* ---------- 顶栏动作 ---------- */
+  function toast(msg){
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ t.classList.remove('on'); }, 1800);
+  }
+
+  /* ========== 8. 示例、草稿与主题 ========== */
+  /* 批量回填表单：setVals 写输入框，setChecks 写开关 */
+  function setVals(map){ for(var id in map) $(id).value = map[id] == null ? '' : map[id]; }
+  function setChecks(map){ for(var id in map) $(id).checked = !!map[id]; }
+
+  /* 示例用的示意照片：现画，不占文件体积 */
+  function samplePhotos(n){
+    var out = [];
+    for(var i=1; i<=n; i++){
+      var cv = document.createElement('canvas'), g;
+      cv.width = 1200; cv.height = 800;
+      g = cv.getContext('2d');
+      g.fillStyle = '#e7ecf2'; g.fillRect(0, 0, 1200, 800);
+      g.fillStyle = '#ccd6e1';
+      for(var y=110; y<800; y+=110) g.fillRect(0, y, 1200, 2);
+      g.fillStyle = '#a9b6c4'; g.fillRect(90, 120, 1020, 560);
+      g.fillStyle = '#eef2f6'; g.fillRect(110, 140, 980, 520);
+      g.strokeStyle = '#b7c3d0'; g.lineWidth = 6; g.strokeRect(110, 140, 980, 520);
+      g.fillStyle = '#7d8b99'; g.textAlign = 'center';
+      g.font = 'bold 58px "PingFang SC","Microsoft YaHei",sans-serif'; g.fillText('示意照片（示例）', 600, 380);
+      g.font = '40px "PingFang SC","Microsoft YaHei",sans-serif'; g.fillText('第 ' + i + ' 张 · 可删除后换成现场照片', 600, 448);
+      out.push({ src: cv.toDataURL('image/jpeg', 0.82), cap: '' });   /* 编号自动显示，说明留空 */
+    }
+    return out;
+  }
+
+  /* 载入一份随机生成的示例 */
+  function applySample(){
+    var s = genSample();
+    Object.assign(state, {
+      org:DEFAULT_ORG,                     /* 页眉固定用默认公司名称，不随机 */
+      title:s.title, code:s.code, to:s.to, from:s.from,
+      date:s.date, attn:s.attn, body:s.body, level:s.level,
+      signer:s.signer || '', owner:s.owner || '', recv:s.recv || '',
+      ownerOn:true, recvOn:true, signDate:false,          /* 与下方勾选框保持一致 */
+      attOn:true, attText:s.attText || '现场照片 3 张', perPage:s.perPage,
+      attImgs:s.attImgs,                          /* 示意照片，可删掉换成自己的 */
+      tableOn:(s.rows || []).length > 0,
+      rows:(s.rows || []).map(function(r){ return { a:r.a, b:r.b }; }),
+      tailOn:false, tailText:s.tailText || ''     /* 默认不勾选，文案已备好 */
+    });
+    _seqTouched = false;
+    /* 示例固定 01，不回写流水：本机已用的号原样保留，新建一张从原流水继续往后排 */
+    setChecks({ fTableOn:state.tableOn, fTailOn:false, fAttOn:true, fOwnerOn:true, fRecvOn:true, fSignDate:false });
+    setVals({
+      fTailText:state.tailText, fAttText:state.attText, fOrg:state.org, fTo:state.to, fFrom:state.from,
+      fDate:state.date, fAttn:state.attn, fBody:state.body, fSigner:state.signer,
+      fOwner:state.owner, fRecv:state.recv, fPerPage:String(state.perPage)
+    });
+    renderRowEditor();
+    syncTitleSelect(); syncCodeField(true);
+    _attSig = '';                 /* 图片变了，强制重建列表 */
+    renderAttList();
+    syncRadios(); commit();
+  }
+
+  function resetAll(){
+    var freshDate = todayStr();                                 /* 先定日期，结尾文案的整改期限按新日期顺延 */
+    Object.assign(state, {
+      date:freshDate, title:'工程管理通知单', code:'',           /* 发文时间决定正文结尾的期限 */
+      to:'', from:'', signer:'', attn:'', body:'', level:'一般', owner:'', recv:'',
+      ownerOn:true, recvOn:true, signDate:false,                  /* 签署区恢复默认开关 */
+      attText:'现场照片 3 张', attImgs:[], attOn:false,           /* 新建默认不显示附件页 */
+      perPage:2,
+      tableOn:false, rows:[], tailOn:false, tailText:''
+    });
+    state.tailText = tailDefaultText();                          /* 按新发文时间生成整改期限 */
+    setChecks({ fOwnerOn:true, fRecvOn:true, fSignDate:false, fAttOn:false, fTableOn:false, fTailOn:false });
+    setVals({ fTailText:state.tailText, fTo:'', fFrom:'', fSigner:'', fDate:state.date,
+              fAttn:'', fBody:'', fOwner:'', fRecv:'', fAttText:state.attText, fPerPage:String(state.perPage) });
+    _attSig = '';
+    renderRowEditor(); renderAttList(); syncTitleSelect();
+    syncRadios(); commit();
+  }
+
+  $('btnSample').addEventListener('click', function(){ applySample(); toast('已随机生成一份示例'); });
+  $('btnNew').addEventListener('click', function(){
+    var keepTitle = state.title;   /* 新建时保留当前表格类型 */
+    syncSeqFromCode();             /* 手改过的序号先记进流水，再递增 */
+    resetAll();
+    state.title = keepTitle;
+    state.date = todayStr();
+    $('fDate').value = state.date;
+    syncTitleSelect();
+    state.code = nextCode();
+    syncCodeField(true);
+    commit(); toast('已新建：' + state.code);
+  });
+
+  var _origTitle = document.title;
+  /* ========== 9. 导出：图片 / PDF / 打印 ========== */
+  function archiveName(){
+    var code  = String(state.code || '').trim();
+    var title = String(state.title || '').trim();
+    var attn  = String(state.attn || '').trim();
+    var name = (code || '未编号') + (title || '通知单') + (attn ? '致' + attn : '');
+    /* 去掉文件名非法字符，压缩空白 */
+    name = name.replace(/[\\/:*?"<>|\r\n\t]/g, '').replace(/\s+/g, ' ').trim();
+    if(name.length > 90) name = name.slice(0, 90);
+    return name;
+  }
+  function systemPrint(){
+    var name = archiveName();
+    _origTitle = document.title;
+    document.title = name;                 /* 浏览器“另存为 PDF”默认取页面标题作文件名 */
+    setTimeout(function(){
+      window.print();
+      setTimeout(function(){ if(document.title === name) document.title = _origTitle; }, 4000);
+    }, 80);
+  }
+
+  /* ===== 页面内直接生成 PDF：不依赖系统打印服务，国产手机浏览器也能存下文件 ===== */
+  var _pdfBusy = false;
+  var _paperCssCache = null;
+  function paperCss(){
+    /* 样式表是静态的：导出多页时每页都要用，缓存后避免重复 querySelectorAll 与超大字符串拼接 */
+    if(_paperCssCache !== null) return _paperCssCache;
+    var out = [], st = document.querySelectorAll('style');
+    for(var i=0;i<st.length;i++) out.push(st[i].textContent);
+    return (_paperCssCache = out.join('\n'));
+  }
+  /* 触发浏览器下载：链接留在文档里一段时间，部分手机会延迟读取 */
+  function saveFile(url, name){
+    var a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); }, 20000);
+  }
+
+  function pageToJpeg(page, scale, cb){
+    var w = Math.round(page.offsetWidth), h = Math.round(page.offsetHeight);
+    var clone = page.cloneNode(true);
+    /* 用 XMLSerializer 序列化，保证 img/br 等空元素自闭合，SVG 才能被当作图片解析 */
+    var wrap = document.createElement('div');
+    wrap.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    wrap.setAttribute('style', 'width:' + w + 'px;height:' + h + 'px;background:#fff;margin:0;padding:0');
+    var stA = document.createElement('style');
+    stA.textContent = paperCss() + '\n.page{box-shadow:none!important;border-radius:0!important;transition:none!important}';
+    wrap.appendChild(stA);
+    wrap.appendChild(clone);
+    var inner = new XMLSerializer().serializeToString(wrap);
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">'
+            + '<foreignObject x="0" y="0" width="100%" height="100%">' + inner + '</foreignObject></svg>';
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        cb(null, cv.toDataURL('image/jpeg', 0.93));
+      }catch(e){ cb(e); }
+    };
+    img.onerror = function(){ cb(new Error('render')); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function b64Bytes(b64){
+    var bin = atob(b64), n = bin.length, u8 = new Uint8Array(n);
+    for(var i=0;i<n;i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  }
+  function buildPdf(items){
+    var enc = new TextEncoder(), parts = [], len = 0, offs = [];
+    function w(x){ var b = (typeof x === 'string') ? enc.encode(x) : x; parts.push(b); len += b.length; }
+    function obj(n, body){ offs[n] = len; w(n + ' 0 obj\n' + body + '\nendobj\n'); }
+    var W = 595.28, H = 841.89, n = items.length, kids = [];
+    /* PDF 文件头（第二行的 4 个高位字节是标准的二进制标记） */
+    w('%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n');
+    for(var i=0;i<n;i++) kids.push((3 + i*3) + ' 0 R');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Count ' + n + ' /Kids [' + kids.join(' ') + '] >>');
+    for(var j=0;j<n;j++){
+      var pg = 3 + j*3, ct = pg + 1, im = pg + 2, it = items[j];
+      obj(pg, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2) + ']'
+            + ' /Resources << /XObject << /Im0 ' + im + ' 0 R >> >> /Contents ' + ct + ' 0 R >>');
+      var cs = 'q ' + W.toFixed(2) + ' 0 0 ' + H.toFixed(2) + ' 0 0 cm /Im0 Do Q';
+      /* 页面图按原比例铺进 A4：纸面若比 A4 长，不把图硬拉变形，改为等比缩放后顶对齐 */
+      var dw = W, dh = it.w ? W * it.h / it.w : H;
+      if(dh > H + 0.5){ dh = H; dw = it.h ? H * it.w / it.h : W; }
+      cs = 'q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' '
+         + ((W - dw) / 2).toFixed(2) + ' ' + (H - dh).toFixed(2) + ' cm /Im0 Do Q';
+      obj(ct, '<< /Length ' + enc.encode(cs).length + ' >>\nstream\n' + cs + '\nendstream');
+      offs[im] = len;
+      w(im + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + it.w + ' /Height ' + it.h
+        + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + it.bytes.length
+        + ' >>\nstream\n');
+      w(it.bytes);
+      w('\nendstream\nendobj\n');
+    }
+    var maxObj = 2 + n*3, startxref = len;
+    var xref = 'xref\n0 ' + (maxObj + 1) + '\n0000000000 65535 f \n';
+    for(var k=1;k<=maxObj;k++) xref += ('0000000000' + (offs[k] || 0)).slice(-10) + ' 00000 n \n';
+    w(xref);
+    w('trailer\n<< /Size ' + (maxObj + 1) + ' /Root 1 0 R >>\nstartxref\n' + startxref + '\n%%EOF\n');
+    var total = 0, q;
+    for(q=0;q<parts.length;q++) total += parts[q].length;
+    var out = new Uint8Array(total), pos = 0;
+    for(q=0;q<parts.length;q++){ out.set(parts[q], pos); pos += parts[q].length; }
+    return new Blob([out], {type: 'application/pdf'});
+  }
+  /* 逐页转成 JPEG：每页回调一次，全部完成后再收尾（失败也回调 doneOk=false） */
+  function eachPageImage(list, scale, onPage, done){
+    (function step(i){
+      if(i >= list.length) return done(true);
+      var el = list[i];
+      pageToJpeg(el, scale, function(err, url){
+        if(err) return done(false);
+        onPage(url, el);
+        step(i + 1);
+      });
+    })(0);
+  }
+
+  function exportPdf(){
+    if(_pdfBusy) return;
+    ensureRendered(); fitPages();
+    var pages = pagesEl.querySelectorAll('.page');
+    if(!pages.length){ toast('还没有可导出的内容'); return; }
+
+    _pdfBusy = true;
+    var name = archiveName() + '.pdf', items = [];
+    toast('正在生成 PDF，请稍候…');
+
+    eachPageImage(pages, 2, function(url, el){
+      items.push({ bytes: b64Bytes(String(url).split(',')[1]),
+                   w: Math.round(el.offsetWidth * 2), h: Math.round(el.offsetHeight * 2) });
+    }, function(ok){
+      _pdfBusy = false;
+      if(!ok){
+        toast('本机浏览器不支持页内生成，改用系统打印…');
+        setTimeout(systemPrint, 400);
+        return;
+      }
+      var blob;
+      try{ blob = buildPdf(items); }
+      catch(e){ toast('生成失败，请改用“打印 / 导出 PDF”'); return; }
+      try{
+        var url = URL.createObjectURL(blob);
+        saveFile(url, name);
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 120000);
+        toast('已生成：' + name);
+      }catch(e){ toast('生成失败，请改用“打印 / 导出 PDF”'); }
+    });
+  }
+
+  /* ---------- 微信内置浏览器：不支持文件下载，改为输出图片（长按保存） ---------- */
+  function isWeChat(){ return /MicroMessenger/i.test(navigator.userAgent || ''); }
+  var _pics = [];                 /* 导出图片时生成的各页 dataURL */
+
+  function openPicMode(){
+    ensureRendered(); fitPages();
+    var pages = pagesEl.querySelectorAll('.page');
+    if(!pages.length){ toast('还没有可导出的内容'); return; }
+    if(_pdfBusy) return;
+
+    _pdfBusy = true;
+    toast('正在生成图片，请稍候…');
+    var body = $('picBody'), n = 0;
+    _pics = [];
+    body.innerHTML = '';
+    $('pbSub').textContent = isWeChat() ? '长按图片即可保存或转发' : '可长按单张保存，或点“下载全部”';
+    $('pbNum').textContent = '';
+    $('picMode').classList.add('on');
+    document.body.style.overflow = 'hidden';
+
+    eachPageImage(pages, 2, function(url){
+      _pics.push(url);
+      var img = document.createElement('img');
+      img.src = url;
+      img.alt = '第' + (++n) + '页';
+      body.appendChild(img);
+    }, function(ok){
+      _pdfBusy = false;
+      if(ok){ $('pbNum').textContent = '共 ' + n + ' 页'; return; }
+      $('picMode').classList.remove('on');
+      document.body.style.overflow = '';
+      toast('生成失败，请改用“打印 / 导出 PDF”');
+    });
+  }
+
+  var _picCloseBtn = $('picClose');
+  if(_picCloseBtn) _picCloseBtn.addEventListener('click', function(){
+    $('picMode').classList.remove('on');
+    document.body.style.overflow = '';
+  });
+
+  /* 导出图片：所有环境都可用；桌面/普通浏览器还能一键下载全部页 */
+  var _btnImg   = document.getElementById('btnImages');
+  var _btnPrint = document.getElementById('btnPrint');
+  var _btnPdf   = document.getElementById('btnPdf');
+
+  var _picDl = document.getElementById('picDl');
+  if(_picDl){
+    if(isWeChat()){
+      _picDl.style.display = 'none';        /* 微信里下载按钮无效，只留长按保存 */
+    }else{
+      _picDl.addEventListener('click', function(){
+        if(!_pics.length){ toast('还没有图片'); return; }
+        var base = archiveName();
+        _pics.forEach(function(u, i){
+          setTimeout(function(){ saveFile(u, base + '-' + (i + 1) + '.jpg'); }, i * 350);
+        });
+        toast('已开始下载 ' + _pics.length + ' 张图片');
+      });
+    }
+  }
+
+  /* 顶栏三个按钮：导出图片 / 打印 / 导出 PDF */
+  if(_btnImg) _btnImg.addEventListener('click', function(){ openPicMode(); });
+
+  if(_btnPrint) _btnPrint.addEventListener('click', function(){
+    if(isWeChat()){ toast('微信里调不起打印，请用“导出图片”，或转到浏览器打开'); return; }
+    ensureRendered();
+    setTimeout(systemPrint, 60);
+  });
+
+  if(_btnPdf) _btnPdf.addEventListener('click', function(){
+    if(isWeChat()){ toast('微信里不能下载文件，请用“导出图片”，或转到浏览器打开'); return; }
+    exportPdf();
+  });
+
+  if(isWeChat()){
+    if(_btnPrint) _btnPrint.style.display = 'none';      /* 微信里调不起打印 */
+    if(_btnPdf) _btnPdf.style.display = 'none';          /* 微信里不能下载文件 */
+    var _grp = document.getElementById('toolGroup');
+    if(_grp) _grp.classList.add('solo');   /* 只剩“导出图片”，整行铺满 */
+  }
+
+  /* 手机端：填写 / 预览 两个视图切换，避免长表单把预览推到很下面 */
+  var mtabs = $('mtabs');
+  if(mtabs){
+    mtabs.addEventListener('click', function(ev){
+      var b = ev.target.closest ? ev.target.closest('.mtab') : null;
+      if(!b) return;
+      var preview = b.getAttribute('data-view') === 'preview';
+      document.body.classList.toggle('mv-preview', preview);
+      syncTopH();
+      var list = mtabs.querySelectorAll('.mtab');
+      for(var i=0;i<list.length;i++) list[i].classList.toggle('on', list[i] === b);
+      window.scrollTo(0, 0);
+      if(preview){
+        /* 预览刚显示：隐藏状态下算的分页不准，先整体重排，再补撑满与缩放 */
+        requestAnimationFrame(function(){
+          if(_stale) render();
+          else relayout();
+          setTimeout(function(){ if(!_stale) relayout(); }, 80);
+        });
+        setTimeout(function(){ fitPage(); }, 150);
+      }
+    });
+  }
+
+  /* 编号规则：前缀 + 年月日 + 短横线 + 两位序号，如 GC20260911-01；前缀随表格类型 */
+  var TITLE_PREF = { '工程管理通知单':'GC', '安全管理通知单':'AQ', '处罚通知单':'CF' };
+  function titlePrefix(){ return TITLE_PREF[state.title] || 'GC'; }
+
+  /* 流水号按“年月日”计一条，三种表格类型共用，避免同年月日不同前缀都从 01 起、看上去像没递增 */
+  var _seqMem = {};                        /* 内存镜像：隐私模式/微信内置浏览器禁止存储时也能继续递增 */
+  function seqKey(pref){ return 'gc-notice-seq-' + String(pref).slice(2); }
+  function readSeq(pref){
+    var k = seqKey(pref), v = _seqMem[k] || 0;
+    try{ v = Math.max(v, parseInt(localStorage.getItem(k) || '0', 10) || 0); }catch(e){}
+    return v;
+  }
+  function setSeq(pref, seq){
+    var k = seqKey(pref), n = parseInt(seq, 10) || 0;
+    _seqMem[k] = n;
+    try{ localStorage.setItem(k, String(n)); }catch(e){}
+  }
+  function bumpSeq(pref, seq){
+    var n = parseInt(seq, 10) || 0;
+    if(n > readSeq(pref)) setSeq(pref, n);         /* 只往前推，不覆盖更大的流水 */
+  }
+  function nextCode(){
+    var pref = titlePrefix() + String(state.date || todayStr()).replace(/-/g, '');
+    var n = readSeq(pref) + 1;
+    if(n > 99) n = 1;                        /* 两位序号用满后从 01 重排 */
+    setSeq(pref, n);
+    return pref + '-' + pad2(n);
+  }
+
+  /* 切换表格类型时同步编号前缀，序号不变 */
+  function resyncCodePrefix(){
+    var p = parseCode(state.code);
+    if(!p) return;
+    var pref = titlePrefix() + p.pref.slice(2);
+    state.code = pref + '-' + p.seq;
+    bumpSeq(pref, p.seq);                          /* 换前缀后的号也占位，避免新建重号 */
+    syncCodeField();
+  }
+
+
+  /* 主题 */
+  function applyTheme(t){
+    document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+    $('btnTheme').textContent = t === 'dark' ? '☀️ 浅色' : '🌙 深色';
+    try{ localStorage.setItem(THEME_KEY, t); }catch(e){}
+    scheduleFit();
+  }
+  $('btnTheme').addEventListener('click', function(){
+    var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(cur);
+  });
+
+  /* ---------- 草稿 ---------- */
+  var saveTimer = 0;
+  function saveLater(){
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 400);
+  }
+  var _quotaWarned = false;
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch(e){
+      if(!_quotaWarned){
+        _quotaWarned = true;
+        toast('本机存储已满，草稿未保存（可先导出一份 PDF）');
+      }
+    }
+  }
+  function load(){
+    var raw = null;
+    try{ raw = localStorage.getItem(KEY); }catch(e){}
+    if(!raw) return false;
+    try{
+      var o = JSON.parse(raw);
+      if(!o || typeof o !== 'object') return false;
+      for(var k in state){
+        if(Object.prototype.hasOwnProperty.call(o, k) && o[k] !== undefined) state[k] = o[k];
+      }
+      if(!('date' in o) || o.date == null) state.date = todayStr();  /* 极旧草稿无此字段时默认当天 */
+      /* 旧草稿：Logo 存的是原来的网络地址，换成内嵌图 */
+      if(/^https?:\/\//.test(String(state.logo || '')) && /all_by_mount_point/.test(state.logo)) state.logo = LOGO_DEFAULT;
+      /* 旧草稿里还是上一版默认 Logo 的，一并换成新的公司 Logo */
+      if(String(state.logo || '').indexOf('iVBORw0KGgoAAAANSUhEUgAAAIEAAABaCAMAAACoh8WO') === 0) state.logo = LOGO_DEFAULT;
+      /* 旧草稿的自动图注（图1、图2…）清空，编号改由图片序号显示 */
+      if(Array.isArray(state.attImgs)){
+        state.attImgs.forEach(function(it){ if(it && isAutoCap(it.cap)) it.cap = ''; });
+      }
+      return true;
+    }catch(e){ return false; }
+  }
+
+  /* 把 state 回填到表单（初次加载 / 草稿恢复时） */
+  function fillForm(){
+    if(!Array.isArray(state.attImgs)) state.attImgs = [];
+    if(!Array.isArray(state.rows)) state.rows = [];
+    state.perPage = perPageNorm(state.perPage);
+    setVals({
+      fOrg:state.org, fTo:state.to, fFrom:state.from, fSigner:state.signer, fAttn:state.attn,
+      fBody:state.body, fOwner:state.owner, fRecv:state.recv, fDate:state.date,
+      fAttText:state.attText, fTailText:state.tailText, fPerPage:String(state.perPage)
+    });
+    setChecks({
+      fTableOn:state.tableOn, fTailOn:state.tailOn, fAttOn:state.attOn !== false,
+      fOwnerOn:state.ownerOn, fRecvOn:state.recvOn, fSignDate:state.signDate
+    });
+    syncTitleSelect(); syncCodeField(true);
+    renderAttList(); renderRowEditor();
+    syncRadios(); syncThumb();
+  }
+
+  /* 顶栏高度写进 --topH：手机切换"填写 / 预览"时按钮行数变化，布局要跟着重算 */
+  function syncTopH(){
+    var bar = document.querySelector('.topbar');
+    if(bar) document.documentElement.style.setProperty('--topH', bar.offsetHeight + 'px');
+  }
+
+  function init(){
+    var t = 'light';
+    try{ t = localStorage.getItem(THEME_KEY) || 'light'; }catch(e){}
+    document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+    $('btnTheme').textContent = t === 'dark' ? '☀️ 浅色' : '🌙 深色';
+
+    if(!load()) applySample();      /* 首次打开随机生成一份示例 */
+    fillForm();
+    syncTopH();
+
+    /* 首屏优先：预览留到空闲时再生成，手机打开更快（导出前会补生成） */
+    if(window.requestIdleCallback) requestIdleCallback(ensureRendered, { timeout: 800 });
+    else setTimeout(ensureRendered, 60);
+
+    window.addEventListener('resize', function(){
+      syncTopH();
+      relayout();             /* 只重算撑满与缩放，不重建整页，软键盘弹出不卡 */
+    });
+    if(window.visualViewport) window.visualViewport.addEventListener('resize', scheduleFit);
+    if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitPages(); fitSheet(); scheduleFit(); });
+
+    var wasPreview = false;
+    window.addEventListener('beforeprint', function(){
+      /* 预览若被隐藏会量到 0 高：打印前临时切到预览并清掉手机缩放 */
+      wasPreview = document.body.classList.contains('mv-preview');
+      if(!wasPreview) document.body.classList.add('mv-preview');
+      fitEl.style.transform = 'none';
+      pagesEl.style.transform = 'none';
+      pagesEl.style.width = '';
+      fitEl.style.width = ''; fitEl.style.height = '';
+      if(fitScaleEl) fitScaleEl.style.height = '';
+      if(_stale) render();          /* 隐藏状态下分页不可信，先按真实尺寸重排 */
+      ensureRendered(); fitPages(); applyFit(); fitSheet();
+    });
+    window.addEventListener('afterprint', function(){
+      if(!wasPreview) document.body.classList.remove('mv-preview');
+      if(document.title !== _origTitle) document.title = _origTitle;
+      scheduleFit();
+    });
+  }
+
+  /* 平台外壳：底部水印条会盖住切换条，检测到就抬高一点 */
+  function detectShell(){
+    if(document.getElementById('ccm-html-header-ssr') || document.querySelector('[data-miaoda-overlay]')){
+      if(!document.body.classList.contains('in-shell')){
+        document.body.classList.add('in-shell');
+        syncTopH();                 /* 底部水印条改变可用高度，顶栏变量同步重算 */
+      }
+    }
+  }
+  detectShell();
+  setTimeout(detectShell, 800);
+  setTimeout(detectShell, 2000);
+
+  init();
+})();
+</script> </body></html> 
